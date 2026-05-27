@@ -1,7 +1,11 @@
+package simulator.obstacles;
+
+import simulator.avatars.Avatar;
+
 import java.awt.*;
 import java.util.List;
 
-class MovingRectObstacle implements Obstacle {
+public class MovingRectObstacle implements Obstacle {
     private int x, y, w, h;
     private int vx, vy;
     private final Color color;

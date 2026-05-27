@@ -1,8 +1,13 @@
+package simulator.movement;
+
+import simulator.avatars.Avatar;
+import simulator.obstacles.Obstacle;
+
 import java.awt.Point;
 import java.util.List;
 import java.util.Random;
 
-interface MovementStrategy {
+public interface MovementStrategy {
     String name();
 
     Point computeDelta(Avatar avatar,

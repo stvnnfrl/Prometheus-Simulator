@@ -1,10 +1,17 @@
+package simulator.ui;
+
+import simulator.avatars.Avatar;
+import simulator.movement.MovementStrategy;
+import simulator.movement.RandomWalkStrategy;
+import simulator.obstacles.*;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.*;
 import javax.swing.Timer;
 
-class GamePanel extends JPanel implements ActionListener {
+public class GamePanel extends JPanel implements ActionListener {
     private final int NUM_AVATARS = 12;
     private final int AVATAR_SIZE = 20;
 

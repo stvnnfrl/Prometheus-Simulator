@@ -1,3 +1,8 @@
+package simulator.core;
+
+import simulator.movement.*;
+import simulator.ui.GamePanel;
+
 import javax.swing.*;
 import java.awt.*;
 

@@ -1,8 +1,13 @@
+package simulator.avatars;
+
+import simulator.movement.*;
+import simulator.obstacles.*;
+
 import java.awt.*;
 import java.util.List;
 import java.util.Random;
 
-class Avatar {
+public class Avatar {
     private int x, y, size;
     private final Color color;
 
