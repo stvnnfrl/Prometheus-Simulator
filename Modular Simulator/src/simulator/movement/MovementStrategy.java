@@ -1,6 +1,6 @@
 package simulator.movement;
 
-import simulator.avatars.Avatar;
+import simulator.avatars.RobotAgent;
 import simulator.obstacles.Obstacle;
 
 import java.awt.Point;
@@ -10,7 +10,7 @@ import java.util.Random;
 public interface MovementStrategy {
     String name();
 
-    Point computeDelta(Avatar avatar,
+    Point computeDelta(RobotAgent avatar,
                        int panelWidth,
                        int panelHeight,
                        List<Obstacle> obstacles,

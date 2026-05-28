@@ -1,6 +1,6 @@
 package simulator.movement;
 
-import simulator.avatars.Avatar;
+import simulator.avatars.RobotAgent;
 import simulator.obstacles.Obstacle;
 
 import java.awt.Point;
@@ -11,7 +11,7 @@ public class DriftRightStrategy implements MovementStrategy {
     @Override public String name() { return "Drift Right"; }
 
     @Override
-    public Point computeDelta(Avatar avatar, int panelWidth, int panelHeight,
+    public Point computeDelta(RobotAgent avatar, int panelWidth, int panelHeight,
                               List<Obstacle> obstacles, Random rng) {
         int dx = 2 + rng.nextInt(3);
         int dy = rng.nextInt(7) - 3;
