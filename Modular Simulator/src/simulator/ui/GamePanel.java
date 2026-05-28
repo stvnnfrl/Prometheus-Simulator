@@ -1,6 +1,6 @@
 package simulator.ui;
 
-import simulator.avatars.Avatar;
+import simulator.avatars.RobotAgent;
 import simulator.movement.MovementStrategy;
 import simulator.movement.RandomWalkStrategy;
 import simulator.obstacles.*;
@@ -13,9 +13,10 @@ import javax.swing.Timer;
 
 public class GamePanel extends JPanel implements ActionListener {
     private final int NUM_AVATARS = 12;
-    private final int AVATAR_SIZE = 20;
+    private final int AVATAR_SIZE = 100;
+    int RADIUS = AVATAR_SIZE / 2;
 
-    private final Avatar[] avatars;
+    private final RobotAgent[] avatars;
     private final java.util.List<Obstacle> obstacles;
 
     private MovementStrategy movementStrategy = new RandomWalkStrategy();
@@ -26,16 +27,16 @@ public class GamePanel extends JPanel implements ActionListener {
     private static final int DEFAULT_H = 600;
 
     public GamePanel() {
-        setBackground(Color.BLACK);
+        setBackground(new Color(60, 60, 60));
 
-        avatars = new Avatar[NUM_AVATARS];
+        avatars = new RobotAgent[NUM_AVATARS];
         obstacles = new ArrayList<>();
 
         // Place avatars randomly
         for (int i = 0; i < NUM_AVATARS; i++) {
-            int x = rng.nextInt(DEFAULT_W - AVATAR_SIZE);
-            int y = rng.nextInt(DEFAULT_H - AVATAR_SIZE);
-            avatars[i] = new Avatar(x, y, AVATAR_SIZE);
+            int x = rng.nextInt(Math.max(1, getPlayWidth() - AVATAR_SIZE));
+            int y = rng.nextInt(Math.max(1, getPlayHeight() - AVATAR_SIZE));
+            avatars[i] = new RobotAgent(x, y, AVATAR_SIZE,"/RobotAgent.png");
         }
 
         // Default obstacles
@@ -51,11 +52,11 @@ public class GamePanel extends JPanel implements ActionListener {
 
     private void scatterAvatarsToNonOverlapping() {
         for (int i = 0; i < avatars.length; i++) {
-            Avatar a = avatars[i];
+            RobotAgent a = avatars[i];
             int attempts = 0;
             while (overlapsSomething(a.getBounds(), i)) {
-                int x = rng.nextInt(DEFAULT_W - AVATAR_SIZE);
-                int y = rng.nextInt(DEFAULT_H - AVATAR_SIZE);
+                int x = rng.nextInt(Math.max(1, getPlayWidth() - AVATAR_SIZE));
+                int y = rng.nextInt(Math.max(1, getPlayHeight() - AVATAR_SIZE));
                 a.setPosition(x, y);
                 attempts++;
                 if (attempts > 2000) break;
@@ -111,8 +112,9 @@ public class GamePanel extends JPanel implements ActionListener {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+
         for (Obstacle obs : obstacles) obs.draw(g);
-        for (Avatar avatar : avatars)  avatar.draw(g);
+        for (RobotAgent avatar : avatars)  avatar.draw(g);
         g.setColor(Color.WHITE);
         g.drawString("Obstacles: " + obstacles.size() +
                      " | Strategy: " + (movementStrategy != null ? movementStrategy.name() : "None") +

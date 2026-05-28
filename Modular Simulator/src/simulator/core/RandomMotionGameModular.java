@@ -11,10 +11,10 @@ public class RandomMotionGameModular extends JFrame {
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(900, 650);
-        setLocationRelativeTo(null);
+        setLayout(new BorderLayout());
 
         GamePanel gamePanel = new GamePanel();
+        gamePanel.setPreferredSize(new Dimension(900, 600));
 
         // Controls
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -51,10 +51,14 @@ public class RandomMotionGameModular extends JFrame {
         clearObsBtn.addActionListener(e -> gamePanel.clearObstacles());
 
         setLayout(new BorderLayout());
-        add(gamePanel, BorderLayout.CENTER);
         add(controls, BorderLayout.SOUTH);
+        add(gamePanel, BorderLayout.CENTER);
 
         gamePanel.setMovementStrategy(strategies[0]);
+
+        pack();
+        setResizable(false);
+        setLocationRelativeTo(null);
         setVisible(true);
     }
 

@@ -1,6 +1,6 @@
 package simulator.obstacles;
 
-import simulator.avatars.Avatar;
+import simulator.avatars.RobotAgent;
 
 import java.awt.*;
 import java.util.List;
@@ -17,7 +17,7 @@ public class MovingRectObstacle implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<RobotAgent> avatars) {
         int remainingX = vx;
         int remainingY = vy;
         int guard = 0;
@@ -59,8 +59,8 @@ public class MovingRectObstacle implements Obstacle {
         }
     }
 
-    private boolean intersectsAnyAvatar(Rectangle r, List<Avatar> avatars) {
-        for (Avatar a : avatars) {
+    private boolean intersectsAnyAvatar(Rectangle r, List<RobotAgent> avatars) {
+        for (RobotAgent a : avatars) {
             if (r.intersects(a.getBounds())) return true;
         }
         return false;
