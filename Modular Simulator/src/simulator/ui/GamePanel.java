@@ -1,6 +1,7 @@
 package simulator.ui;
 
 import simulator.avatars.RobotAgent;
+import simulator.core.RandomMotionGameModular;
 import simulator.movement.MovementStrategy;
 import simulator.movement.RandomWalkStrategy;
 import simulator.obstacles.*;
@@ -12,9 +13,10 @@ import java.util.*;
 import javax.swing.Timer;
 
 public class GamePanel extends JPanel implements ActionListener {
+    private RandomMotionGameModular parent;
+
     private final int NUM_AVATARS = 12;
-    private final int AVATAR_SIZE = 100;
-    int RADIUS = AVATAR_SIZE / 2;
+    private final int AVATAR_SIZE = 50;
 
     private final RobotAgent[] avatars;
     private final java.util.List<Obstacle> obstacles;
@@ -26,7 +28,49 @@ public class GamePanel extends JPanel implements ActionListener {
     private static final int DEFAULT_W = 900;
     private static final int DEFAULT_H = 600;
 
-    public GamePanel() {
+
+    public GamePanel(RandomMotionGameModular parent) {
+
+
+        // <------ Add feature to cancel the obstacle placement with right click or ESC ------>
+        this.parent = parent;
+
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    parent.setPlacingStaticObstacle(false);
+                    return;
+                }
+
+                if (parent.isPlacingStaticObstacle()) {
+                    int x = e.getX();
+                    int y = e.getY();
+
+                    int w = Integer.parseInt(parent.getWidthField().getText());
+                    int h = Integer.parseInt(parent.getHeightField().getText());
+
+                    addStaticObstacle(x, y, w, h);
+
+                    parent.setPlacingStaticObstacle(false);
+                }
+            }
+        });
+
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(
+                KeyStroke.getKeyStroke("ESCAPE"), "cancel"
+        );
+
+        getActionMap().put("cancel", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                parent.setPlacingStaticObstacle(false);
+            }
+        });
+        // <---------------------------------------------------------------------------------->
+
+
         setBackground(new Color(60, 60, 60));
 
         avatars = new RobotAgent[NUM_AVATARS];
@@ -86,11 +130,7 @@ public class GamePanel extends JPanel implements ActionListener {
         repaint();
     }
 
-    public void addRandomStaticObstacle() {
-        int w = Math.max(40, rng.nextInt(140));
-        int h = Math.max(40, rng.nextInt(140));
-        int x = rng.nextInt(Math.max(1, getPlayWidth()  - w));
-        int y = rng.nextInt(Math.max(1, getPlayHeight() - h));
+    public void addStaticObstacle(int x, int y, int w, int h) {
         Color c = new Color(160 + rng.nextInt(90), 160 + rng.nextInt(90), 160 + rng.nextInt(90));
         obstacles.add(new StaticRectObstacle(x, y, w, h, c));
     }
