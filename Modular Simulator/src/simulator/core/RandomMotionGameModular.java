@@ -1,23 +1,28 @@
 package simulator.core;
 
 import simulator.movement.*;
+import simulator.ui.GameModel;
 import simulator.ui.GamePanel;
 
 import javax.swing.*;
 import java.awt.*;
 
 public class RandomMotionGameModular extends JFrame {
-    private boolean placingStaticObstacle = false;
-    private JTextField widthField;
-    private JTextField heightField;
+    private JTextField obsWidthField;
+    private JTextField obsHeightField;
 
+    private final GameModel model;
+    private final GamePanel gamePanel;
 
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        GamePanel gamePanel = new GamePanel(this);
 
+        model = new GameModel();
+
+        // View get the model
+        gamePanel = new GamePanel(model);
 
         // Controls
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -45,18 +50,18 @@ public class RandomMotionGameModular extends JFrame {
         obstacleButtons.add(clearObsBtn);
 
         JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        widthField = new JTextField(4);
-        heightField = new JTextField(4);
+        obsWidthField = new JTextField(4);
+        obsHeightField = new JTextField(4);
 
         obstacleInputs.add(new JLabel("Width (px, 40–150):"));
-        obstacleInputs.add(widthField);
-        widthField.setText("40");
-        widthField.setBorder(BorderFactory.createEmptyBorder());
+        obstacleInputs.add(obsWidthField);
+        obsWidthField.setText("40");
+        obsWidthField.setBorder(BorderFactory.createEmptyBorder());
 
         obstacleInputs.add(new JLabel("Height (px, 40-150):"));
-        obstacleInputs.add(heightField);
-        heightField.setText("40");
-        heightField.setBorder(BorderFactory.createEmptyBorder());
+        obstacleInputs.add(obsHeightField);
+        obsHeightField.setText("40");
+        obsHeightField.setBorder(BorderFactory.createEmptyBorder());
 
         obstaclePanel.add(obstacleButtons);
         obstaclePanel.add(obstacleInputs);
@@ -67,6 +72,8 @@ public class RandomMotionGameModular extends JFrame {
         controls.add(strategyBox);
         controls.add(obstaclePanel);
 
+        // **Could implement another class as a Controller for the events, but right now JFrame can
+        // handle them.
         startBtn.addActionListener(e -> {
             gamePanel.start();
 
@@ -85,45 +92,52 @@ public class RandomMotionGameModular extends JFrame {
 
         strategyBox.addActionListener(e -> {
             MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
-            if (selected != null) gamePanel.setMovementStrategy(selected);
+            if (selected != null) model.setMovementStrategy(selected);
         });
 
         addStaticObsBtn.addActionListener(e -> {
-            placingStaticObstacle = true;
+            int w = Integer.parseInt(obsWidthField.getText());
+            int h = Integer.parseInt(obsHeightField.getText());
+
+            if (w < 40 || w > 150 ||
+                h < 40 || h > 150) {
+                JOptionPane.showMessageDialog(this,"Width and Height must be between 40 and 150 px");
+                return;
+            }
+
+            gamePanel.startStaticPlacement(w, h);
         });
 
-        addMovingObsBtn.addActionListener(e -> gamePanel.addRandomMovingObstacle());
-        clearObsBtn.addActionListener(e -> gamePanel.clearObstacles());
+        addMovingObsBtn.addActionListener(e -> {
+            model.addRandomMovingObstacle(gamePanel.getWidth(), gamePanel.getHeight());
+            repaint();
+        });
 
 
+        clearObsBtn.addActionListener(e -> {
+            model.clearObstacles();
+            repaint();
+        });
+
+
+        // <--------------------- Frame setup ---------------------------->
         gamePanel.setPreferredSize(new Dimension(900, 600));
         setLayout(new BorderLayout());
         add(controls, BorderLayout.SOUTH);
         add(gamePanel, BorderLayout.CENTER);
 
-        gamePanel.setMovementStrategy(strategies[0]);
+        model.setMovementStrategy(strategies[0]);
 
         pack();
+        model.initiate(gamePanel.getWidth(), gamePanel.getHeight());
+
         setResizable(false);
         setLocationRelativeTo(null);
         setVisible(true);
     }
 
-
-    // <--------------- Helper methods to add customizable obstacles --------------->
-
-    public boolean isPlacingStaticObstacle() {
-        return placingStaticObstacle;
-    }
-
-    public JTextField getWidthField() { return widthField; }
-    public JTextField getHeightField() { return heightField; }
-
-    public void setPlacingStaticObstacle(boolean value) {
-        placingStaticObstacle = value;
-    }
-    // <---------------------------------------------------------------------------->
-
+    public JTextField getObsWidthField() { return obsWidthField; }
+    public JTextField getObsHeightField() { return obsHeightField; }
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(RandomMotionGameModular::new);

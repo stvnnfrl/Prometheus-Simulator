@@ -1,6 +1,6 @@
 package simulator.obstacles;
 
-import simulator.avatars.RobotAgent;
+import simulator.avatars.Avatar;
 
 import java.awt.*;
 import java.util.List;
@@ -15,7 +15,7 @@ public class StaticRectObstacle implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<RobotAgent> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
         // Static: no movement
     }
 
@@ -27,10 +27,4 @@ public class StaticRectObstacle implements Obstacle {
         g.setColor(color);
         g.fillRect(x, y, w, h);
     }
-
-    public void setH(int new_h) { this.h = new_h; }
-    public void setW(int new_w) { this.w = new_w; }
-
-    public void setX(int new_x) { this.x = new_x; }
-    public void setY(int new_y) { this.y = new_y; }
 }

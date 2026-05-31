@@ -1,6 +1,5 @@
 package simulator.avatars;
 
-import org.w3c.dom.css.Rect;
 import simulator.movement.*;
 import simulator.obstacles.*;
 
@@ -10,7 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
-public class RobotAgent {
+public class RobotAgent implements Avatar {
     private int x, y, size;
     private final int radius;
     private final Image sprite;
@@ -38,7 +37,7 @@ public class RobotAgent {
                      int panelWidth,
                      int panelHeight,
                      List<Obstacle> obstacles,
-                     RobotAgent[] allAvatars,
+                     Avatar[] allAvatars,
                      int selfIndex,
                      Random rng) {
         if (strategy == null) return;
@@ -81,7 +80,7 @@ public class RobotAgent {
         }
     }
 
-    private boolean collides(int nx, int ny, List<Obstacle> obstacles, RobotAgent[] agents, int selfIndex) {
+    private boolean collides(int nx, int ny, List<Obstacle> obstacles, Avatar[] agents, int selfIndex) {
         int cx = nx + radius;
         int cy = ny + radius;
 
@@ -111,9 +110,9 @@ public class RobotAgent {
         for (int i = 0; i < agents.length; i++) {
             if (i == selfIndex) continue;
 
-            int ox = agents[i].x + agents[i].radius;
-            int oy = agents[i].y + agents[i].radius;
-            int oRadius = agents[i].radius;
+            int ox = agents[i].getX() + agents[i].getRadius();
+            int oy = agents[i].getY() + agents[i].getRadius();
+            int oRadius = agents[i].getRadius();
 
             double dx = cx - ox;
             double dy = cy - oy;

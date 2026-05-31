@@ -1,6 +1,6 @@
 package simulator.movement;
 
-import simulator.avatars.RobotAgent;
+import simulator.avatars.Avatar;
 import simulator.obstacles.Obstacle;
 
 import java.awt.Point;
@@ -11,7 +11,7 @@ public class SeekCenterStrategy implements MovementStrategy {
     @Override public String name() { return "Seek Center"; }
 
     @Override
-    public Point computeDelta(RobotAgent avatar, int panelWidth, int panelHeight,
+    public Point computeDelta(Avatar avatar, int panelWidth, int panelHeight,
                               List<Obstacle> obstacles, Random rng) {
         int cx = panelWidth / 2;
         int cy = panelHeight / 2;

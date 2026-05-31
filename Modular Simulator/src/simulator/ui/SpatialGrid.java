@@ -1,5 +1,123 @@
 package simulator.ui;
 
-public class SpatialGrid {
+import simulator.avatars.Avatar;
+import simulator.obstacles.Obstacle;
 
+import java.awt.*;
+import java.util.*;
+import java.util.List;
+
+public class SpatialGrid {
+    private final int cellSize;
+
+    private final Map<CellKey, List<Obstacle>> obstacleCells = new HashMap<>();
+    private final Map<CellKey, List<Avatar>> avatarCells = new HashMap<>();
+
+    private final Map<Obstacle, Set<CellKey>> obstacleLookup = new HashMap<>();
+    private final Map<Avatar, Set<CellKey>> avatarLookup = new HashMap<>();
+
+    public SpatialGrid(int cellSize) {
+        this.cellSize = cellSize;
+    }
+
+    public void clear() {
+        this.obstacleCells.clear();
+        this.avatarCells.clear();
+
+        this.obstacleLookup.clear();
+        this.avatarLookup.clear();
+    }
+
+    public void insertObstacle(Obstacle o) {
+        Set<CellKey> cells = getCoveredCells(o.getBounds());
+
+        obstacleLookup.put(o, cells);
+
+        for (CellKey key: cells) {
+            obstacleCells
+                    .computeIfAbsent(key, k -> new ArrayList<>())
+                    .add(o);
+        }
+    }
+
+    public void insertAvatar(Avatar a) {
+        Set<CellKey> cells = getCoveredCells(a.getBounds());
+
+        avatarLookup.put(a, cells);
+
+        for (CellKey key : cells) {
+            avatarCells
+                    .computeIfAbsent(key, k -> new ArrayList<>())
+                    .add(a);
+        }
+    }
+
+    public void removeObstacle(Obstacle o) {
+        Set<CellKey> cells = obstacleLookup.get(o);
+        if (cells == null) return;
+
+        for (CellKey key : cells) {
+            List<Obstacle> list = obstacleCells.get(key);
+
+            if (list != null) {
+                list.remove(o);
+                if (list.isEmpty()) obstacleCells.remove(key);
+            }
+        }
+    }
+
+    public void removeAvatar(Avatar a) {
+        Set<CellKey> cells = avatarLookup.remove(a);
+        if (cells == null) return;
+
+        for (CellKey key : cells) {
+            List<Avatar> list = avatarCells.get(key);
+            if (list != null) {
+                list.remove(a);
+                if (list.isEmpty()) avatarCells.remove(key);
+            }
+        }
+    }
+
+    // Update (moving)
+    public void updateObstacle(Obstacle o) {
+        removeObstacle(o);
+        insertObstacle(o);
+    }
+
+    public void updateAvatar(Avatar a) {
+        removeAvatar(a);
+        insertAvatar(a);
+    }
+
+
+    public List<Obstacle> getNearbyObstacles(Rectangle r) {
+        Set<CellKey> cells = getCoveredCells(r);
+
+        Set<Obstacle> result = new HashSet<>();
+        for (CellKey key : cells) {
+            List<Obstacle> nearbyObs = obstacleCells.get(key);
+            if (nearbyObs != null) result.addAll(nearbyObs);
+        }
+
+        return new ArrayList<>(result);
+    }
+
+
+    private Set<CellKey> getCoveredCells(Rectangle r) {
+        Set<CellKey> cells = new HashSet<>();
+
+        int startX = r.x / cellSize;
+        int endX = (r.x + r.width) / cellSize;
+        int startY = r.y / cellSize;
+        int endY = (r.y + r.height) / cellSize;
+
+        for (int x = startX; x <= endX; x++) {
+            for (int y = startY; y <= endY; y++) {
+                cells.add(new CellKey(x, y));
+            }
+        }
+
+        return cells;
+    }
 }
