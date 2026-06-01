@@ -1,0 +1,162 @@
+package simulator.ui;
+
+import simulator.avatars.*;
+import simulator.movement.*;
+import simulator.obstacles.*;
+
+
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+public class GameModel {
+    private static final int NUM_AVATARS = 12;
+    private static final int AVATAR_SIZE = 50;
+
+    private final SpatialGrid spatialGrid;
+
+    private final List<Obstacle> obstacles;
+    private final List<Avatar> avatars;
+    private MovementStrategy movementStrategy = new RandomWalkStrategy();
+
+    private final Random rng;
+
+    public GameModel() {
+        this.spatialGrid = new SpatialGrid(80);
+
+        this.obstacles = new ArrayList<>();
+        this.avatars = new ArrayList<>();
+
+        this.rng = new Random();
+    }
+
+    public void initiate(int canvas_width, int canvas_height) {
+        // Default obstacles
+        Obstacle ob1 = new StaticRectObstacle(200, 150, 100, 200, new Color(180, 180, 180));
+        Obstacle ob2 = new StaticRectObstacle(550, 300, 160, 100, new Color(150, 150, 150));
+        Obstacle ob3 = new MovingRectObstacle(350, 60, 90, 80, 3, 2, new Color(200, 160, 160));
+        obstacles.add(ob1);
+        obstacles.add(ob2);
+        obstacles.add(ob3);
+
+        spatialGrid.insertObstacle(ob1);
+        spatialGrid.insertObstacle(ob2);
+        spatialGrid.insertObstacle(ob3);
+
+        scatterAvatarsToNonOverlapping(canvas_width, canvas_height);
+    }
+
+
+    public  List<Avatar> getAvatars() { return avatars; }
+
+    public List<Obstacle> getObstacles() { return obstacles; }
+
+    // <-------------------- Methods for movement --------------------------->
+    public MovementStrategy getMovementStrategy() {
+        return movementStrategy;
+    }
+
+    public void setMovementStrategy(MovementStrategy strategy) {
+        movementStrategy = strategy;
+    }
+
+
+    // <-------------------- Methods for obstacles -------------------------->
+    public void addStaticObstacle(int x, int y, int w, int h) {
+        Color c = new Color(160 + rng.nextInt(90), 160 + rng.nextInt(90), 160 + rng.nextInt(90));
+        Obstacle newObs = new StaticRectObstacle(x, y, w, h, c);
+        obstacles.add(newObs);
+        spatialGrid.insertObstacle(newObs);
+    }
+
+    public void addRandomMovingObstacle(int canvas_width, int canvas_height) {
+        int w = 60 + rng.nextInt(80);
+        int h = 40 + rng.nextInt(70);
+        int x = rng.nextInt(Math.max(1, canvas_width  - w));
+        int y = rng.nextInt(Math.max(1, canvas_height - h));
+        int vx = rng.nextBoolean() ? (2 + rng.nextInt(3)) : -(2 + rng.nextInt(3));
+        int vy = rng.nextBoolean() ? (2 + rng.nextInt(3)) : -(2 + rng.nextInt(3));
+
+        Color c = new Color(200, 170 + rng.nextInt(70), 170 + rng.nextInt(70));
+        Obstacle obs = new MovingRectObstacle(x, y, w, h, vx, vy, c);
+        obstacles.add(obs);
+        spatialGrid.insertObstacle(obs);
+    }
+
+    public void clearObstacles() {
+        obstacles.clear();
+        spatialGrid.clearObstacles();
+    }
+
+
+    // <-------------------- Canvas update ------------------------->
+    public void update(int canvas_width, int canvas_height) {
+        // Update dynamic obstacles first (avatar-safe)
+        for (Obstacle obs : obstacles) {
+            obs.update(canvas_width, canvas_height, avatars);
+            spatialGrid.updateObstacle(obs);
+        }
+
+        // Move avatars with per-pixel collision safety
+        for (int i = 0; i < avatars.size(); i++) {
+            Avatar a = avatars.get(i);
+            Rectangle bounds = a.getBounds();
+            List<Obstacle> nearbyObs = spatialGrid.getNearbyObstacles(bounds);
+            List<Avatar> nearbyAvatars = spatialGrid.getNearbyAvatars(bounds);
+
+            a.step(movementStrategy, canvas_width, canvas_height, nearbyObs, nearbyAvatars, new Random(rng.nextLong()));
+            spatialGrid.updateAvatar(a);
+        }
+    }
+
+
+    // <----------------------- Helpers ---------------------------->
+    private void scatterAvatarsToNonOverlapping(int canvas_width, int canvas_height) {
+        for (int i = 0; i < NUM_AVATARS; i++) {
+            Avatar a = new RobotAgent(0, 0, AVATAR_SIZE, "/RobotAgent.png");
+            int attempts = 0;
+            boolean placed = false;
+
+            while (attempts < 2000) {
+                int x = rng.nextInt(Math.max(1, canvas_width - AVATAR_SIZE));
+                int y = rng.nextInt(Math.max(1, canvas_height - AVATAR_SIZE));
+
+                a.setPosition(x, y);
+                Rectangle r = a.getBounds();
+
+                if (!overlapsSomething(r)) {
+                    placed = true;
+                    break;
+                }
+                attempts++;
+            }
+
+            if (placed) {
+                spatialGrid.insertAvatar(a);
+                avatars.add(a);
+            }
+        }
+    }
+
+    private boolean overlapsSomething(Rectangle candidate_pos) {
+        for (Obstacle o : spatialGrid.getNearbyObstacles(candidate_pos)) {
+            if (o.getBounds().intersects(candidate_pos)) return true;
+        }
+        for (Avatar a : spatialGrid.getNearbyAvatars(candidate_pos)) {
+            if (a.getBounds().intersects(candidate_pos)) return true;
+        }
+        return false;
+    }
+
+
+    // <------------------- Using the spacial grid ------------------->
+    public List<Obstacle> getNearbyObstacles(Rectangle r) {
+        return spatialGrid.getNearbyObstacles(r);
+    }
+
+    public List<Avatar> getNearbyAvatars(Rectangle r) {
+        return spatialGrid.getNearbyAvatars(r);
+    }
+
+}

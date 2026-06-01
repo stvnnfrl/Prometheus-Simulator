@@ -1,6 +1,5 @@
 package simulator.avatars;
 
-import org.w3c.dom.css.Rect;
 import simulator.movement.*;
 import simulator.obstacles.*;
 
@@ -10,8 +9,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
-public class RobotAgent {
-    private int x, y, size;
+public class RobotAgent implements Avatar {
+
+    // Rendered shape: square
+    // Collision shape: circle
+    private int x;
+    private int y;
+    private final int size;
     private final int radius;
     private final Image sprite;
 
@@ -38,8 +42,7 @@ public class RobotAgent {
                      int panelWidth,
                      int panelHeight,
                      List<Obstacle> obstacles,
-                     RobotAgent[] allAvatars,
-                     int selfIndex,
+                     List<Avatar> allAvatars,
                      Random rng) {
         if (strategy == null) return;
 
@@ -58,7 +61,7 @@ public class RobotAgent {
                 int nx = clamp(x + stepX, 0, panelWidth - size);
 
 
-                if (!collides(nx, y, obstacles, allAvatars, selfIndex)) {
+                if (!collides(nx, y, obstacles, allAvatars)) {
                     x = nx;
                     remainingX -= stepX;
                 } else {
@@ -69,7 +72,7 @@ public class RobotAgent {
             if (remainingY != 0) {
                 int ny = clamp(y + stepY, 0, panelHeight - size);
 
-                if (!collides(x, ny, obstacles, allAvatars, selfIndex)) {
+                if (!collides(x, ny, obstacles, allAvatars)) {
                     y = ny;
                     remainingY -= stepY;
                 } else {
@@ -81,7 +84,7 @@ public class RobotAgent {
         }
     }
 
-    private boolean collides(int nx, int ny, List<Obstacle> obstacles, RobotAgent[] agents, int selfIndex) {
+    private boolean collides(int nx, int ny, List<Obstacle> obstacles, List<Avatar> agents) {
         int cx = nx + radius;
         int cy = ny + radius;
 
@@ -108,12 +111,12 @@ public class RobotAgent {
         }
 
         // Avatar collision (circle vs circle)
-        for (int i = 0; i < agents.length; i++) {
-            if (i == selfIndex) continue;
+        for (Avatar a : agents) {
+            if (a == this) continue;
 
-            int ox = agents[i].x + agents[i].radius;
-            int oy = agents[i].y + agents[i].radius;
-            int oRadius = agents[i].radius;
+            int oRadius = a.getRadius();
+            int ox = a.getX() + oRadius;
+            int oy = a.getY() + oRadius;
 
             double dx = cx - ox;
             double dy = cy - oy;
