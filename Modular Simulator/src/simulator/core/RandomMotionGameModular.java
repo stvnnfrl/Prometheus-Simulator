@@ -136,9 +136,6 @@ public class RandomMotionGameModular extends JFrame {
         setVisible(true);
     }
 
-    public JTextField getObsWidthField() { return obsWidthField; }
-    public JTextField getObsHeightField() { return obsHeightField; }
-
     public static void main(String[] args) {
         SwingUtilities.invokeLater(RandomMotionGameModular::new);
     }

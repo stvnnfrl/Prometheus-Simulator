@@ -20,14 +20,12 @@ public class SpatialGrid {
         this.cellSize = cellSize;
     }
 
-    public void clear() {
+    public void clearObstacles() {
         this.obstacleCells.clear();
-        this.avatarCells.clear();
-
         this.obstacleLookup.clear();
-        this.avatarLookup.clear();
     }
 
+    // <------------------ Insert ---------------------->
     public void insertObstacle(Obstacle o) {
         Set<CellKey> cells = getCoveredCells(o.getBounds());
 
@@ -52,6 +50,7 @@ public class SpatialGrid {
         }
     }
 
+    // <------------------ Remove ----------------------->
     public void removeObstacle(Obstacle o) {
         Set<CellKey> cells = obstacleLookup.get(o);
         if (cells == null) return;
@@ -79,7 +78,7 @@ public class SpatialGrid {
         }
     }
 
-    // Update (moving)
+    // <------------------- Update (moving) ------------------------->
     public void updateObstacle(Obstacle o) {
         removeObstacle(o);
         insertObstacle(o);
@@ -90,7 +89,7 @@ public class SpatialGrid {
         insertAvatar(a);
     }
 
-
+    // <------------------------ Query ------------------------->
     public List<Obstacle> getNearbyObstacles(Rectangle r) {
         Set<CellKey> cells = getCoveredCells(r);
 
@@ -103,7 +102,20 @@ public class SpatialGrid {
         return new ArrayList<>(result);
     }
 
+    public List<Avatar> getNearbyAvatars(Rectangle r) {
+        Set<CellKey> cells = getCoveredCells(r);
 
+        Set<Avatar> result = new HashSet<>();
+        for (CellKey key : cells) {
+            List<Avatar> nearbyAvatars = avatarCells.get(key);
+            if (nearbyAvatars != null) result.addAll(nearbyAvatars);
+        }
+
+        return new ArrayList<>(result);
+    }
+
+
+    // <---------------------- Helpers -------------------------->
     private Set<CellKey> getCoveredCells(Rectangle r) {
         Set<CellKey> cells = new HashSet<>();
 

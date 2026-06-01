@@ -14,8 +14,7 @@ public interface Avatar {
             int panelWidth,
             int panelHeight,
             List<Obstacle> obstacles,
-            Avatar[] allAvatars,
-            int selfIndex,
+            List<Avatar> allAvatars,
             Random rng
     );
 

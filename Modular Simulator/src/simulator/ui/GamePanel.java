@@ -7,15 +7,13 @@ import simulator.obstacles.Obstacle;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
-import java.lang.reflect.Array;
-import java.util.ArrayList;
 import java.util.List;
 
 public class GamePanel extends JPanel implements ActionListener {
 
     // The view should only read from GameModel
     private final GameModel model;
-    private Timer timer;
+    private final Timer timer;
 
     private boolean isPlacing;
     private int previewX, previewY;
@@ -106,15 +104,25 @@ public class GamePanel extends JPanel implements ActionListener {
 
         Rectangle r = new Rectangle(previewX, previewY, previewW, previewH);
 
-        for (Obstacle o : model.getObstacles()) {
+        for (Obstacle o : model.getNearbyObstacles(r)) {
             if (o.getBounds().intersects(r)) {
                 previewValid = false;
                 return;
             }
         }
 
-        for (Avatar a : model.getAvatars()) {
-            if (a.getBounds().intersects(r)) {
+        for (Avatar a : model.getNearbyAvatars(r)) {
+            int radius = a.getRadius();
+            int cx = a.getX() + radius;
+            int cy = a.getY() + radius;
+
+            double closestX = Math.max(previewX, Math.min(cx, previewX + previewW));
+            double closestY = Math.max(previewY, Math.min(cy, previewY + previewH));
+
+            double dx = cx - closestX;
+            double dy = cy - closestY;
+
+            if (dx * dx + dy * dy <= radius * radius) {
                 previewValid = false;
                 return;
             }
@@ -134,7 +142,7 @@ public class GamePanel extends JPanel implements ActionListener {
         super.paintComponent(g);
 
         List<Obstacle> obstacles = model.getObstacles();
-        Avatar[] avatars = model.getAvatars();
+        List<Avatar> avatars = model.getAvatars();
         MovementStrategy movementStrategy = model.getMovementStrategy();
 
         for (Obstacle obs : obstacles) obs.draw(g);
