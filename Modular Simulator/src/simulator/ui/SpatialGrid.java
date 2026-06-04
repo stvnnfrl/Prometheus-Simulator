@@ -10,10 +10,10 @@ import java.util.List;
 public class SpatialGrid {
     private final int cellSize;
 
-    private final Map<CellKey, List<Obstacle>> obstacleCells = new HashMap<>();
+    private final Map<CellKey, List<Obstacle>> obstacleCollisionCells = new HashMap<>();
     private final Map<CellKey, List<Avatar>> avatarCells = new HashMap<>();
 
-    private final Map<Obstacle, Set<CellKey>> obstacleLookup = new HashMap<>();
+    private final Map<Obstacle, Set<CellKey>> obstacleCollisionLookup = new HashMap<>();
     private final Map<Avatar, Set<CellKey>> avatarLookup = new HashMap<>();
 
     public SpatialGrid(int cellSize) {
@@ -21,18 +21,18 @@ public class SpatialGrid {
     }
 
     public void clearObstacles() {
-        this.obstacleCells.clear();
-        this.obstacleLookup.clear();
+        this.obstacleCollisionCells.clear();
+        this.obstacleCollisionLookup.clear();
     }
 
     // <------------------ Insert ---------------------->
     public void insertObstacle(Obstacle o) {
-        Set<CellKey> cells = getCoveredCells(o.getBounds());
+        Set<CellKey> cells = getCoveredCells(o.getCollisionBounds());
 
-        obstacleLookup.put(o, cells);
+        obstacleCollisionLookup.put(o, cells);
 
         for (CellKey key: cells) {
-            obstacleCells
+            obstacleCollisionCells
                     .computeIfAbsent(key, k -> new ArrayList<>())
                     .add(o);
         }
@@ -52,15 +52,15 @@ public class SpatialGrid {
 
     // <------------------ Remove ----------------------->
     public void removeObstacle(Obstacle o) {
-        Set<CellKey> cells = obstacleLookup.get(o);
+        Set<CellKey> cells = obstacleCollisionLookup.remove(o);
         if (cells == null) return;
 
         for (CellKey key : cells) {
-            List<Obstacle> list = obstacleCells.get(key);
+            List<Obstacle> list = obstacleCollisionCells.get(key);
 
             if (list != null) {
                 list.remove(o);
-                if (list.isEmpty()) obstacleCells.remove(key);
+                if (list.isEmpty()) obstacleCollisionCells.remove(key);
             }
         }
     }
@@ -95,7 +95,7 @@ public class SpatialGrid {
 
         Set<Obstacle> result = new HashSet<>();
         for (CellKey key : cells) {
-            List<Obstacle> nearbyObs = obstacleCells.get(key);
+            List<Obstacle> nearbyObs = obstacleCollisionCells.get(key);
             if (nearbyObs != null) result.addAll(nearbyObs);
         }
 

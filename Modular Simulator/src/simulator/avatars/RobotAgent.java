@@ -90,7 +90,7 @@ public class RobotAgent implements Avatar {
 
         // Obstacle collision (rectangle vs circle)
         for (Obstacle o : obstacles) {
-            Rectangle r = o.getBounds();
+            Rectangle r = o.getCollisionBounds();
             double rw = r.width;
             double rh = r.height;
             double rx = r.x;
@@ -121,7 +121,7 @@ public class RobotAgent implements Avatar {
             double dx = cx - ox;
             double dy = cy - oy;
 
-            if (dx * dx + dy * dy <= (radius + oRadius) * (radius + oRadius)) {
+            if (dx * dx + dy * dy < (radius + oRadius) * (radius + oRadius)) {
                 return true;
             }
         }

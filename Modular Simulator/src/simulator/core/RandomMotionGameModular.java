@@ -8,8 +8,8 @@ import javax.swing.*;
 import java.awt.*;
 
 public class RandomMotionGameModular extends JFrame {
-    private JTextField obsWidthField;
-    private JTextField obsHeightField;
+    private final JTextField obsWidthField;
+    private final JTextField obsHeightField;
 
     private final GameModel model;
     private final GamePanel gamePanel;
@@ -37,7 +37,7 @@ public class RandomMotionGameModular extends JFrame {
         JComboBox<MovementStrategy> strategyBox = new JComboBox<>(strategies);
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
-        JButton addMovingObsBtn  = new JButton("Add Moving Obstacle");
+        JButton addDoorBtn  = new JButton("Add a Door");
         JButton clearObsBtn      = new JButton("Clear Obstacles");
 
         // Add input fields for customizable obstacle size
@@ -46,7 +46,7 @@ public class RandomMotionGameModular extends JFrame {
 
         JPanel obstacleButtons = new JPanel((new FlowLayout(FlowLayout.LEFT)));
         obstacleButtons.add(addStaticObsBtn);
-        obstacleButtons.add(addMovingObsBtn);
+        obstacleButtons.add(addDoorBtn);
         obstacleButtons.add(clearObsBtn);
 
         JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -72,13 +72,11 @@ public class RandomMotionGameModular extends JFrame {
         controls.add(strategyBox);
         controls.add(obstaclePanel);
 
-        // **Could implement another class as a Controller for the events, but right now JFrame can
-        // handle them.
         startBtn.addActionListener(e -> {
             gamePanel.start();
 
             addStaticObsBtn.setEnabled(false);
-            addMovingObsBtn.setEnabled(false);
+            addDoorBtn.setEnabled(false);
             clearObsBtn.setEnabled(false);
         });
 
@@ -86,14 +84,17 @@ public class RandomMotionGameModular extends JFrame {
             gamePanel.stop();
 
             addStaticObsBtn.setEnabled(true);
-            addMovingObsBtn.setEnabled(true);
+            addDoorBtn.setEnabled(model.getDoorCount() < 3);
             clearObsBtn.setEnabled(true);
         });
+
+        // Next bug to fix, when we are previewing a door and clear obstacles, we can still press the preview door we had on the floor.
 
         strategyBox.addActionListener(e -> {
             MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
             if (selected != null) model.setMovementStrategy(selected);
         });
+
 
         addStaticObsBtn.addActionListener(e -> {
             int w = Integer.parseInt(obsWidthField.getText());
@@ -108,15 +109,25 @@ public class RandomMotionGameModular extends JFrame {
             gamePanel.startStaticPlacement(w, h);
         });
 
-        addMovingObsBtn.addActionListener(e -> {
-            model.addRandomMovingObstacle(gamePanel.getWidth(), gamePanel.getHeight());
-            repaint();
+        // <------------------ Adding doors instead of moving obs ---------------->
+        gamePanel.setOnObstaclePlaced(() -> {
+            model.incrementDoorCount();
+            if (model.getDoorCount() >= 3) {
+                addDoorBtn.setEnabled(false);
+            }
         });
+
+        addDoorBtn.addActionListener(e -> {
+            gamePanel.startDoorPlacement();
+        });
+        // <---------------------------------------------------------------------->
 
 
         clearObsBtn.addActionListener(e -> {
             model.clearObstacles();
-            repaint();
+            gamePanel.resetPlacement();
+
+            addDoorBtn.setEnabled(true);
         });
 
 
@@ -134,6 +145,7 @@ public class RandomMotionGameModular extends JFrame {
         setResizable(false);
         setLocationRelativeTo(null);
         setVisible(true);
+        // <-------------------------------------------------------------->
     }
 
     public static void main(String[] args) {

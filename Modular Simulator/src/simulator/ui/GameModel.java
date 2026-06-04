@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Random;
 
 public class GameModel {
-    private static final int NUM_AVATARS = 12;
+    private static final int NUM_AVATARS = 1;
     private static final int AVATAR_SIZE = 50;
 
     private final SpatialGrid spatialGrid;
@@ -21,6 +21,8 @@ public class GameModel {
     private MovementStrategy movementStrategy = new RandomWalkStrategy();
 
     private final Random rng;
+
+    private int doorCount = 0;
 
     public GameModel() {
         this.spatialGrid = new SpatialGrid(80);
@@ -63,13 +65,6 @@ public class GameModel {
 
 
     // <-------------------- Methods for obstacles -------------------------->
-    public void addStaticObstacle(int x, int y, int w, int h) {
-        Color c = new Color(160 + rng.nextInt(90), 160 + rng.nextInt(90), 160 + rng.nextInt(90));
-        Obstacle newObs = new StaticRectObstacle(x, y, w, h, c);
-        obstacles.add(newObs);
-        spatialGrid.insertObstacle(newObs);
-    }
-
     public void addRandomMovingObstacle(int canvas_width, int canvas_height) {
         int w = 60 + rng.nextInt(80);
         int h = 40 + rng.nextInt(70);
@@ -84,11 +79,53 @@ public class GameModel {
         spatialGrid.insertObstacle(obs);
     }
 
+    public void addObstacle(Obstacle obs) {
+        obstacles.add(obs);
+        spatialGrid.insertObstacle(obs);
+    }
+
+    public Obstacle createStaticObstacle(int x, int y, int w, int h) {
+        Color c = new Color(160 + rng.nextInt(90), 160 + rng.nextInt(90), 160 + rng.nextInt(90));
+        return new StaticRectObstacle(x, y, w, h, c);
+    }
+
+    // <---------------------------- Door methods ------------------------>
+    public Obstacle createDoor(int x, int y) {
+        if (doorCount >= 3) return null;
+        return switch (doorCount) {
+            case 0 -> new Door(x, y, new Color(0x1eff00));
+            case 1 -> new Door(x, y, new Color(0xeb1300));
+            case 2 -> new Door(x, y, new Color(0x005bff));
+            default -> null;
+        };
+    }
+
+    public int getDoorCount() { return doorCount; }
+
+    public void incrementDoorCount() { doorCount++; }
+
+    public void toggleDoors() {
+        for (Obstacle o : obstacles) {
+            if (o instanceof Door door) {
+                boolean blocked = avatars.stream()
+                    .anyMatch(a -> door.getPlacementBounds().intersects(a.getBounds()));
+
+                if (!blocked) {
+                    if (door.isOpen()) door.close();
+                    else door.open();
+                    spatialGrid.updateObstacle(door);
+                }
+            }
+        }
+    }
+    // <------------------------------------------------------------------>
+
+
     public void clearObstacles() {
         obstacles.clear();
         spatialGrid.clearObstacles();
+        doorCount = 0;
     }
-
 
     // <-------------------- Canvas update ------------------------->
     public void update(int canvas_width, int canvas_height) {
@@ -99,11 +136,19 @@ public class GameModel {
         }
 
         // Move avatars with per-pixel collision safety
-        for (int i = 0; i < avatars.size(); i++) {
-            Avatar a = avatars.get(i);
+        for (Avatar a : avatars) {
             Rectangle bounds = a.getBounds();
-            List<Obstacle> nearbyObs = spatialGrid.getNearbyObstacles(bounds);
-            List<Avatar> nearbyAvatars = spatialGrid.getNearbyAvatars(bounds);
+
+            int r = a.getRadius();
+            Rectangle expandedBounds = new Rectangle(
+                bounds.x - r,
+                bounds.y - r,
+                bounds.width + 2 * r,
+                bounds.height + 2 * r
+            );
+
+            List<Obstacle> nearbyObs = spatialGrid.getNearbyObstacles(expandedBounds);
+            List<Avatar> nearbyAvatars = spatialGrid.getNearbyAvatars(expandedBounds);
 
             a.step(movementStrategy, canvas_width, canvas_height, nearbyObs, nearbyAvatars, new Random(rng.nextLong()));
             spatialGrid.updateAvatar(a);
@@ -141,7 +186,7 @@ public class GameModel {
 
     private boolean overlapsSomething(Rectangle candidate_pos) {
         for (Obstacle o : spatialGrid.getNearbyObstacles(candidate_pos)) {
-            if (o.getBounds().intersects(candidate_pos)) return true;
+            if (o.getPlacementBounds().intersects(candidate_pos)) return true;
         }
         for (Avatar a : spatialGrid.getNearbyAvatars(candidate_pos)) {
             if (a.getBounds().intersects(candidate_pos)) return true;
