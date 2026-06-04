@@ -78,6 +78,8 @@ public class RandomMotionGameModular extends JFrame {
             addStaticObsBtn.setEnabled(false);
             addDoorBtn.setEnabled(false);
             clearObsBtn.setEnabled(false);
+
+            gamePanel.resetPlacement();
         });
 
         stopBtn.addActionListener(e -> {
