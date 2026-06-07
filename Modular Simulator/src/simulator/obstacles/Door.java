@@ -47,6 +47,10 @@ public class Door implements Obstacle {
         this.color = color;
     }
 
+    public Color getColor() {
+        return this.color;
+    }
+
     @Override
     public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
         if (isOpen && openAngle > -90) openAngle -= 3;
@@ -56,11 +60,9 @@ public class Door implements Obstacle {
     @Override
     public Rectangle getCollisionBounds() {
         // The avatars should not be able to squeeze through the door while it is opening.
-        if (isOpen && openAngle == -90) {
-            return getOpenBounds();
-        } else {
-            return getClosedBounds();
-        }
+        if (isOpen && openAngle == -90) return getOpenBounds();
+        if (!isOpen && openAngle == 0) return getClosedBounds();
+        return getPlacementBounds(); // animating — block entire sweep
     }
 
     @Override

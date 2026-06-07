@@ -1,4 +1,4 @@
-package simulator.collectables;
+package simulator.collectibles;
 
 //import simulator.obstacles.Obstacle;
 

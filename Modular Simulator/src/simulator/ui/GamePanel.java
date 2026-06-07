@@ -8,6 +8,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class GamePanel extends JPanel implements ActionListener {
 
@@ -20,7 +21,7 @@ public class GamePanel extends JPanel implements ActionListener {
     private boolean previewValid = false;
     private int previewX, previewY;
 
-    private Runnable onObstaclePlaced;
+    private Consumer<Obstacle> onObstaclePlaced;
 
     public GamePanel(GameModel model) {
         setBackground(new Color(60, 60, 60));
@@ -40,11 +41,12 @@ public class GamePanel extends JPanel implements ActionListener {
                 }
 
                 if (isPlacingObs && previewValid) {
+                    Obstacle placed = pendingObs;
                     model.addObstacle(pendingObs);
                     resetPlacement();
 
                     if (onObstaclePlaced != null) {
-                        onObstaclePlaced.run();
+                        onObstaclePlaced.accept(placed);
                     }
                 }
             }
@@ -107,13 +109,24 @@ public class GamePanel extends JPanel implements ActionListener {
     public void stop() { if (timer.isRunning()) timer.stop(); }
 
     public void startStaticPlacement(int w, int h) {
+        Obstacle obs = model.createStaticObstacle(0, 0, w, h);
+        if (obs == null) return;
         isPlacingObs = true;
-        pendingObs = model.createStaticObstacle(0, 0, w, h);
+        pendingObs = obs;
     }
 
     public void startDoorPlacement() {
+        Obstacle door = model.createDoor(0, 0);
+        if (door == null) return;
         isPlacingObs = true;
-        pendingObs = model.createDoor(0, 0);
+        pendingObs = door;
+    }
+
+    public void startButtonPlacement() {
+        Obstacle button = model.createButton(0, 0);
+        if (button == null) return;
+        isPlacingObs = true;
+        pendingObs = button;
     }
 
     public void resetPlacement() {
@@ -190,7 +203,7 @@ public class GamePanel extends JPanel implements ActionListener {
     }
 
     // <--------------------------- Placing at max 3 doors -------------------------->
-    public void setOnObstaclePlaced(Runnable callback) {
+    public void setOnObstaclePlaced(Consumer<Obstacle> callback) {
         this.onObstaclePlaced = callback;
     }
 }

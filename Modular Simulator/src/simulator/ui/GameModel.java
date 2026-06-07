@@ -3,7 +3,7 @@ package simulator.ui;
 import simulator.avatars.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
-
+import simulator.obstacles.FloorButton;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -23,6 +23,7 @@ public class GameModel {
     private final Random rng;
 
     private int doorCount = 0;
+    private int buttonCount = 0;
 
     public GameModel() {
         this.spatialGrid = new SpatialGrid(80);
@@ -118,14 +119,50 @@ public class GameModel {
             }
         }
     }
-    // <------------------------------------------------------------------>
 
 
+    // <------------------------ Button methods ---------------------------->
+    public Obstacle createButton(int x, int y) {
+        if (buttonCount >= doorCount) return null;
+
+        Door linked = getDoorByIndex(buttonCount);
+
+        return switch (buttonCount) {
+            case 0 -> new FloorButton("/Button1.png", x, y, linked);
+            case 1 -> new FloorButton("/Button2.png", x, y, linked);
+            case 2 -> new FloorButton("/Button3.png", x, y, linked);
+            default -> null;
+        };
+    }
+
+    private Door getDoorByIndex(int index) {
+        Color target = switch (index) {
+            case 0 -> new Color(0x1eff00);
+            case 1 -> new Color(0xeb1300);
+            case 2 -> new Color(0x005bff);
+            default -> null;
+        };
+
+        for (Obstacle o : obstacles) {
+            if (o instanceof Door door && door.getColor().equals(target)) return door;
+        }
+
+        return null;
+    }
+
+
+    public int getButtonCount() { return buttonCount; }
+
+    public void incrementButtonCount() { buttonCount++; }
+
+    // <------------------------ Clear method ---------------------------->
     public void clearObstacles() {
         obstacles.clear();
         spatialGrid.clearObstacles();
         doorCount = 0;
+        buttonCount = 0;
     }
+
 
     // <-------------------- Canvas update ------------------------->
     public void update(int canvas_width, int canvas_height) {

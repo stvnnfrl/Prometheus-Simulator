@@ -91,6 +91,7 @@ public class RobotAgent implements Avatar {
         // Obstacle collision (rectangle vs circle)
         for (Obstacle o : obstacles) {
             Rectangle r = o.getCollisionBounds();
+            if (r.isEmpty()) continue;
             double rw = r.width;
             double rh = r.height;
             double rx = r.x;

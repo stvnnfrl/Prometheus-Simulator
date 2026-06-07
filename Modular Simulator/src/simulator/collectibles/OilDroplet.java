@@ -1,4 +1,4 @@
-package simulator.collectables;
+package simulator.collectibles;
 
 //public class OilDroplet {
 //}
