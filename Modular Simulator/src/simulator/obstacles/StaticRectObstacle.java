@@ -20,11 +20,28 @@ public class StaticRectObstacle implements Obstacle {
     }
 
     @Override
-    public Rectangle getBounds() { return new Rectangle(x, y, w, h); }
+    public Rectangle getCollisionBounds() { return new Rectangle(x, y, w, h); }
+
+    @Override
+    public Rectangle getPlacementBounds() { return new Rectangle(x, y, w, h); }
 
     @Override
     public void draw(Graphics g) {
         g.setColor(color);
         g.fillRect(x, y, w, h);
+    }
+
+    @Override
+    public void drawPreview(Graphics2D g2d, boolean valid) {
+        g2d.setColor(valid ? new Color(0, 255, 0, 60) : new Color(255, 0, 0, 60));
+        g2d.fillRect(x, y, w, h);
+        g2d.setColor(valid ? new Color(0, 255, 0, 180) : new Color(255, 0, 0, 180));
+        g2d.drawRect(x, y, w, h);
+    }
+
+    @Override
+    public void setPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
     }
 }

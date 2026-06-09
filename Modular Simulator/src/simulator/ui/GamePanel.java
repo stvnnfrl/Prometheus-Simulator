@@ -2,12 +2,13 @@ package simulator.ui;
 
 import simulator.avatars.Avatar;
 import simulator.movement.MovementStrategy;
-import simulator.obstacles.Obstacle;
+import simulator.obstacles.*;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class GamePanel extends JPanel implements ActionListener {
 
@@ -15,18 +16,18 @@ public class GamePanel extends JPanel implements ActionListener {
     private final GameModel model;
     private final Timer timer;
 
-    private boolean isPlacing;
+    private boolean isPlacingObs = false;
+    private Obstacle pendingObs = null;
+    private boolean previewValid = false;
     private int previewX, previewY;
-    private int previewW, previewH;
-    private boolean previewValid;
 
+    private Consumer<Obstacle> onObstaclePlaced;
 
     public GamePanel(GameModel model) {
         setBackground(new Color(60, 60, 60));
         setFocusable(true);
 
         timer = new Timer(16, this);
-
         this.model = model;
 
         // mouse click = place obstacle
@@ -35,30 +36,43 @@ public class GamePanel extends JPanel implements ActionListener {
             public void mousePressed(MouseEvent e) {
 
                 if (SwingUtilities.isRightMouseButton(e)) {
-                    isPlacing = false;
-                    repaint();
+                    resetPlacement();
                     return;
                 }
 
-                if (isPlacing && previewValid) {
-                    model.addStaticObstacle(previewX, previewY, previewW, previewH);
-                    isPlacing = false;
+                if (isPlacingObs && previewValid) {
+                    Obstacle placed = pendingObs;
+                    model.addObstacle(pendingObs);
+                    resetPlacement();
 
-                    repaint();
+                    if (onObstaclePlaced != null) {
+                        onObstaclePlaced.accept(placed);
+                    }
                 }
             }
         });
 
-        // ESC cancel
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(
-                KeyStroke.getKeyStroke("ESCAPE"), "cancel"
-        );
+        // ESC to cancel
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "cancel");
 
         getActionMap().put("cancel", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                isPlacing = false;
+                isPlacingObs = false;
                 repaint();
+            }
+        });
+
+        // R to rotate door
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("R"), "rotateDoor");
+
+        getActionMap().put("rotateDoor", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (isPlacingObs && pendingObs instanceof Door door) {
+                    door.rotatePivot();
+                    repaint();
+                }
             }
         });
 
@@ -66,46 +80,74 @@ public class GamePanel extends JPanel implements ActionListener {
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                if (!isPlacing) return;
+                if (!isPlacingObs) return;
 
                 previewX = e.getX();
                 previewY = e.getY();
+                pendingObs.setPosition(previewX, previewY);
 
                 validatePreview();
                 repaint();
             }
         });
+
+
+        /*
+        // O to open and close doors
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("O"), "toggleDoor");
+        getActionMap().put("toggleDoor", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+               model.toggleDoors();
+            }
+        });
+        */
     }
 
-    public void start() {
-        if (!timer.isRunning()) timer.start();
-    }
+    public void start() { if (!timer.isRunning()) timer.start(); }
 
-    public void stop() {
-        if (timer.isRunning()) timer.stop();
-    }
+    public void stop() { if (timer.isRunning()) timer.stop(); }
 
     public void startStaticPlacement(int w, int h) {
-        isPlacing = true;
-        previewW = w;
-        previewH = h;
+        Obstacle obs = model.createStaticObstacle(0, 0, w, h);
+        if (obs == null) return;
+        isPlacingObs = true;
+        pendingObs = obs;
+    }
+
+    public void startDoorPlacement() {
+        Obstacle door = model.createDoor(0, 0);
+        if (door == null) return;
+        isPlacingObs = true;
+        pendingObs = door;
+    }
+
+    public void startButtonPlacement() {
+        Obstacle button = model.createButton(0, 0);
+        if (button == null) return;
+        isPlacingObs = true;
+        pendingObs = button;
+    }
+
+    public void resetPlacement() {
+        isPlacingObs = false;
+        pendingObs = null;
+        repaint();
     }
 
     private void validatePreview() {
         previewValid = true;
+        Rectangle r = pendingObs.getPlacementBounds();
 
-        if (previewX < 0 || previewY < 0 ||
-            previewX + previewW > getWidth() ||
-            previewY + previewH > getHeight()) {
-
+        if (r.x < 0 || r.y < 0 ||
+            r.x + r.width > getWidth() ||
+            r.y + r.height > getHeight()) {
             previewValid = false;
             return;
         }
 
-        Rectangle r = new Rectangle(previewX, previewY, previewW, previewH);
-
-        for (Obstacle o : model.getNearbyObstacles(r)) {
-            if (o.getBounds().intersects(r)) {
+        for (Obstacle o : model.getObstacles()) {
+            if (o.getPlacementBounds().intersects(r)) {
                 previewValid = false;
                 return;
             }
@@ -116,8 +158,8 @@ public class GamePanel extends JPanel implements ActionListener {
             int cx = a.getX() + radius;
             int cy = a.getY() + radius;
 
-            double closestX = Math.max(previewX, Math.min(cx, previewX + previewW));
-            double closestY = Math.max(previewY, Math.min(cy, previewY + previewH));
+            double closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+            double closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
 
             double dx = cx - closestX;
             double dy = cy - closestY;
@@ -134,7 +176,6 @@ public class GamePanel extends JPanel implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         model.update(getWidth(), getHeight());
         repaint();
-
     }
 
     @Override
@@ -152,18 +193,17 @@ public class GamePanel extends JPanel implements ActionListener {
             " | Strategy: " + (movementStrategy != null ? movementStrategy.name() : "None") +
             " | Running: " + (timer.isRunning() ? "Yes" : "No"), 10, 15);
 
-        if (isPlacing) {
+        if (isPlacingObs && pendingObs != null) {
             Graphics2D g2 = (Graphics2D) g.create();
 
-            if (previewValid) {
-                g2.setColor(new Color(0, 255, 0, 120));
-            } else {
-                g2.setColor(new Color(255, 0, 0, 120));
-            }
-
-            g2.fillRect(previewX, previewY, previewW, previewH);
+            pendingObs.drawPreview(g2, previewValid);
 
             g2.dispose();
         }
+    }
+
+    // <--------------------------- Placing at max 3 doors -------------------------->
+    public void setOnObstaclePlaced(Consumer<Obstacle> callback) {
+        this.onObstaclePlaced = callback;
     }
 }

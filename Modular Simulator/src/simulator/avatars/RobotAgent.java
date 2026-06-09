@@ -19,13 +19,15 @@ public class RobotAgent implements Avatar {
     private final int radius;
     private final Image sprite;
 
-    public RobotAgent (int x, int y, int size, String imagePath) {
+    private Collectible carriedItem;
+
+    public RobotAgent (int x, int y, int size) {
         this.x = x;
         this.y = y;
         this.size = size;
         this.radius = size / 2;
         this.sprite = new ImageIcon(
-                Objects.requireNonNull(getClass().getResource(imagePath))
+                Objects.requireNonNull(getClass().getResource("/RobotAgent.png"))
         ).getImage();
     }
 
@@ -90,7 +92,8 @@ public class RobotAgent implements Avatar {
 
         // Obstacle collision (rectangle vs circle)
         for (Obstacle o : obstacles) {
-            Rectangle r = o.getBounds();
+            Rectangle r = o.getCollisionBounds();
+            if (r.isEmpty()) continue;
             double rw = r.width;
             double rh = r.height;
             double rx = r.x;
@@ -121,7 +124,7 @@ public class RobotAgent implements Avatar {
             double dx = cx - ox;
             double dy = cy - oy;
 
-            if (dx * dx + dy * dy <= (radius + oRadius) * (radius + oRadius)) {
+            if (dx * dx + dy * dy < (radius + oRadius) * (radius + oRadius)) {
                 return true;
             }
         }
@@ -133,5 +136,21 @@ public class RobotAgent implements Avatar {
 
     public void draw(Graphics g) {
         g.drawImage(sprite, x, y, size, size, null);
+    }
+
+    // <----------------------- Item methods ---------------------------->
+    @Override
+    public boolean isCarryingItem() {
+        return carriedItem != null;
+    }
+
+    @Override
+    public void pickUp(Collectible item) {
+        this.carriedItem = item;
+    }
+
+    @Override
+    public void deposit() {
+        this.carriedItem = null;
     }
 }

@@ -1,6 +1,8 @@
 package simulator.core;
 
 import simulator.movement.*;
+import simulator.obstacles.Door;
+import simulator.obstacles.FloorButton;
 import simulator.ui.GameModel;
 import simulator.ui.GamePanel;
 
@@ -8,8 +10,8 @@ import javax.swing.*;
 import java.awt.*;
 
 public class RandomMotionGameModular extends JFrame {
-    private JTextField obsWidthField;
-    private JTextField obsHeightField;
+    private final JTextField obsWidthField;
+    private final JTextField obsHeightField;
 
     private final GameModel model;
     private final GamePanel gamePanel;
@@ -37,18 +39,27 @@ public class RandomMotionGameModular extends JFrame {
         JComboBox<MovementStrategy> strategyBox = new JComboBox<>(strategies);
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
-        JButton addMovingObsBtn  = new JButton("Add Moving Obstacle");
+        JButton addDoorBtn       = new JButton("Add a Door");
         JButton clearObsBtn      = new JButton("Clear Obstacles");
 
-        // Add input fields for customizable obstacle size
+
+        // <----------- Add description for Buttons --------->
+        JButton addButtonBtn = new JButton("Add a Button");
+        addButtonBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        ToolTipManager.sharedInstance().setInitialDelay(100); // ms before showing
+        addButtonBtn.setToolTipText("Place a button for each door. Each door NEEDS a button to open it");
+
         JPanel obstaclePanel = new JPanel();
         obstaclePanel.setLayout(new BoxLayout(obstaclePanel, BoxLayout.Y_AXIS));
 
         JPanel obstacleButtons = new JPanel((new FlowLayout(FlowLayout.LEFT)));
         obstacleButtons.add(addStaticObsBtn);
-        obstacleButtons.add(addMovingObsBtn);
+        obstacleButtons.add(addDoorBtn);
+        obstacleButtons.add(addButtonBtn);
         obstacleButtons.add(clearObsBtn);
 
+        // <----------- Add input fields for customizable obstacle size --------->
         JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT));
         obsWidthField = new JTextField(4);
         obsHeightField = new JTextField(4);
@@ -72,29 +83,36 @@ public class RandomMotionGameModular extends JFrame {
         controls.add(strategyBox);
         controls.add(obstaclePanel);
 
-        // **Could implement another class as a Controller for the events, but right now JFrame can
-        // handle them.
+        // <-------------------- Start and Stop ---------------------->
         startBtn.addActionListener(e -> {
             gamePanel.start();
 
             addStaticObsBtn.setEnabled(false);
-            addMovingObsBtn.setEnabled(false);
+            addDoorBtn.setEnabled(false);
+            addButtonBtn.setEnabled(false);
             clearObsBtn.setEnabled(false);
+
+            gamePanel.resetPlacement();
         });
 
         stopBtn.addActionListener(e -> {
             gamePanel.stop();
 
             addStaticObsBtn.setEnabled(true);
-            addMovingObsBtn.setEnabled(true);
+            addDoorBtn.setEnabled(model.getDoorCount() < 3);
+            addButtonBtn.setEnabled(model.getButtonCount() < 3);
             clearObsBtn.setEnabled(true);
         });
 
+
+        // <-------------------- Set movement ---------------------->
         strategyBox.addActionListener(e -> {
             MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
             if (selected != null) model.setMovementStrategy(selected);
         });
 
+
+        // <-------------------- Add Static blocks ---------------------->
         addStaticObsBtn.addActionListener(e -> {
             int w = Integer.parseInt(obsWidthField.getText());
             int h = Integer.parseInt(obsHeightField.getText());
@@ -108,17 +126,41 @@ public class RandomMotionGameModular extends JFrame {
             gamePanel.startStaticPlacement(w, h);
         });
 
-        addMovingObsBtn.addActionListener(e -> {
-            model.addRandomMovingObstacle(gamePanel.getWidth(), gamePanel.getHeight());
-            repaint();
+
+        // <------------------ Adding doors instead of moving obs ---------------->
+        gamePanel.setOnObstaclePlaced(obs -> {
+            if (obs instanceof Door) {
+                model.incrementDoorCount();
+                if (model.getDoorCount() >= 3) {
+                    addDoorBtn.setEnabled(false);
+                }
+            } else if (obs instanceof FloorButton) {
+                model.incrementButtonCount();
+                if (model.getButtonCount() >= 3) {
+                    addButtonBtn.setEnabled(false);
+                }
+            }
+        });
+
+        addDoorBtn.addActionListener(e -> {
+            gamePanel.startDoorPlacement();
         });
 
 
+        // <---------------------- "Add buttons" button ------------------------->
+        addButtonBtn.addActionListener(e -> {
+            gamePanel.startButtonPlacement();
+        });
+
+
+        // <-------------------------- Clear button -------------------------->
         clearObsBtn.addActionListener(e -> {
             model.clearObstacles();
-            repaint();
-        });
+            gamePanel.resetPlacement();
 
+            addDoorBtn.setEnabled(true);
+            addButtonBtn.setEnabled(true);
+        });
 
         // <--------------------- Frame setup ---------------------------->
         gamePanel.setPreferredSize(new Dimension(900, 600));
