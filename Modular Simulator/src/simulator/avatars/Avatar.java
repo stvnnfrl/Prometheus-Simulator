@@ -1,6 +1,7 @@
 package simulator.avatars;
 
 import simulator.movement.MovementStrategy;
+import simulator.obstacles.Collectible;
 import simulator.obstacles.Obstacle;
 
 import java.awt.*;
@@ -29,4 +30,8 @@ public interface Avatar {
     void setPosition(int x, int y);
 
     void draw(Graphics g);
+
+    boolean isCarryingItem();
+    void pickUp(Collectible item);
+    void deposit();
 }

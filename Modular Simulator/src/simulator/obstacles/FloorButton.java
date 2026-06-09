@@ -8,18 +8,21 @@ import java.util.List;
 import java.util.Objects;
 
 public class FloorButton implements Obstacle {
-    private Image buttonImage;
+    private final Image buttonImage;
     private final int BUTTON_W = 30;
     private final int BUTTON_H = 30;
     private int x, y;
 
-    Door linkedDoor = null;
+    Door linkedDoor;
 
     // Add a timer to the door closing mechanism
     private int closeCountdown = 0;
     private static final int CLOSE_DELAY = 5 * 60; // 5 seconds at 60 fps
 
     public FloorButton(String imagePath, int x, int y, Door linkedDoor) {
+        this.x = x;
+        this.y = y;
+
         this.buttonImage = new ImageIcon(Objects.requireNonNull(getClass().getResource(imagePath))).getImage();
         this.linkedDoor = linkedDoor;
     }
