@@ -1,8 +1,13 @@
+package simulator.movement;
+
+import simulator.avatars.Avatar;
+import simulator.obstacles.Obstacle;
+
 import java.awt.Point;
 import java.util.List;
 import java.util.Random;
 
-class DriftRightStrategy implements MovementStrategy {
+public class DriftRightStrategy implements MovementStrategy {
     @Override public String name() { return "Drift Right"; }
 
     @Override

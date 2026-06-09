@@ -1,0 +1,209 @@
+package simulator.ui;
+
+import simulator.avatars.Avatar;
+import simulator.movement.MovementStrategy;
+import simulator.obstacles.*;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.List;
+import java.util.function.Consumer;
+
+public class GamePanel extends JPanel implements ActionListener {
+
+    // The view should only read from GameModel
+    private final GameModel model;
+    private final Timer timer;
+
+    private boolean isPlacingObs = false;
+    private Obstacle pendingObs = null;
+    private boolean previewValid = false;
+    private int previewX, previewY;
+
+    private Consumer<Obstacle> onObstaclePlaced;
+
+    public GamePanel(GameModel model) {
+        setBackground(new Color(60, 60, 60));
+        setFocusable(true);
+
+        timer = new Timer(16, this);
+        this.model = model;
+
+        // mouse click = place obstacle
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    resetPlacement();
+                    return;
+                }
+
+                if (isPlacingObs && previewValid) {
+                    Obstacle placed = pendingObs;
+                    model.addObstacle(pendingObs);
+                    resetPlacement();
+
+                    if (onObstaclePlaced != null) {
+                        onObstaclePlaced.accept(placed);
+                    }
+                }
+            }
+        });
+
+        // ESC to cancel
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "cancel");
+
+        getActionMap().put("cancel", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                isPlacingObs = false;
+                repaint();
+            }
+        });
+
+        // R to rotate door
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("R"), "rotateDoor");
+
+        getActionMap().put("rotateDoor", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (isPlacingObs && pendingObs instanceof Door door) {
+                    door.rotatePivot();
+                    repaint();
+                }
+            }
+        });
+
+        // mouse move = preview update
+        addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                if (!isPlacingObs) return;
+
+                previewX = e.getX();
+                previewY = e.getY();
+                pendingObs.setPosition(previewX, previewY);
+
+                validatePreview();
+                repaint();
+            }
+        });
+
+
+        /*
+        // O to open and close doors
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("O"), "toggleDoor");
+        getActionMap().put("toggleDoor", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+               model.toggleDoors();
+            }
+        });
+        */
+    }
+
+    public void start() { if (!timer.isRunning()) timer.start(); }
+
+    public void stop() { if (timer.isRunning()) timer.stop(); }
+
+    public void startStaticPlacement(int w, int h) {
+        Obstacle obs = model.createStaticObstacle(0, 0, w, h);
+        if (obs == null) return;
+        isPlacingObs = true;
+        pendingObs = obs;
+    }
+
+    public void startDoorPlacement() {
+        Obstacle door = model.createDoor(0, 0);
+        if (door == null) return;
+        isPlacingObs = true;
+        pendingObs = door;
+    }
+
+    public void startButtonPlacement() {
+        Obstacle button = model.createButton(0, 0);
+        if (button == null) return;
+        isPlacingObs = true;
+        pendingObs = button;
+    }
+
+    public void resetPlacement() {
+        isPlacingObs = false;
+        pendingObs = null;
+        repaint();
+    }
+
+    private void validatePreview() {
+        previewValid = true;
+        Rectangle r = pendingObs.getPlacementBounds();
+
+        if (r.x < 0 || r.y < 0 ||
+            r.x + r.width > getWidth() ||
+            r.y + r.height > getHeight()) {
+            previewValid = false;
+            return;
+        }
+
+        for (Obstacle o : model.getObstacles()) {
+            if (o.getPlacementBounds().intersects(r)) {
+                previewValid = false;
+                return;
+            }
+        }
+
+        for (Avatar a : model.getNearbyAvatars(r)) {
+            int radius = a.getRadius();
+            int cx = a.getX() + radius;
+            int cy = a.getY() + radius;
+
+            double closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+            double closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
+
+            double dx = cx - closestX;
+            double dy = cy - closestY;
+
+            if (dx * dx + dy * dy <= radius * radius) {
+                previewValid = false;
+                return;
+            }
+        }
+    }
+
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        model.update(getWidth(), getHeight());
+        repaint();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        List<Obstacle> obstacles = model.getObstacles();
+        List<Avatar> avatars = model.getAvatars();
+        MovementStrategy movementStrategy = model.getMovementStrategy();
+
+        for (Obstacle obs : obstacles) obs.draw(g);
+        for (Avatar avatar : avatars)  avatar.draw(g);
+        g.setColor(Color.WHITE);
+        g.drawString("Obstacles: " + obstacles.size() +
+            " | Strategy: " + (movementStrategy != null ? movementStrategy.name() : "None") +
+            " | Running: " + (timer.isRunning() ? "Yes" : "No"), 10, 15);
+
+        if (isPlacingObs && pendingObs != null) {
+            Graphics2D g2 = (Graphics2D) g.create();
+
+            pendingObs.drawPreview(g2, previewValid);
+
+            g2.dispose();
+        }
+    }
+
+    // <--------------------------- Placing at max 3 doors -------------------------->
+    public void setOnObstaclePlaced(Consumer<Obstacle> callback) {
+        this.onObstaclePlaced = callback;
+    }
+}

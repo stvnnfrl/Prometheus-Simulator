@@ -1,8 +1,13 @@
+package simulator.movement;
+
+import simulator.avatars.Avatar;
+import simulator.obstacles.Obstacle;
+
 import java.awt.Point;
 import java.util.List;
 import java.util.Random;
 
-class SeekCenterStrategy implements MovementStrategy {
+public class SeekCenterStrategy implements MovementStrategy {
     @Override public String name() { return "Seek Center"; }
 
     @Override
