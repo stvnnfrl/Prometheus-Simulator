@@ -2,9 +2,12 @@
 
 Here are a few tasks to do
 1) Change UI first - Done (MVC pattern)
-2) Make map (correctly with obstacles, buttons, doors etc.)
-* Add buttons: each button opens 1 door. When door is open, there is a timer before it closes automatically.
-* Add collectibles (add home and objects to bring home)
+2) Make map (correctly with obstacles, buttons, doors etc.) - Done
 
 3) Add Avatars (separation of concern) + sensors for environments states
-4) Add agents (later)
+4) Implement the AI for it
+
+5) Add insect agents (later)
+6) Implement the AI for insects
+
+7) Add a pushable collectible and implement the physics for it SAT

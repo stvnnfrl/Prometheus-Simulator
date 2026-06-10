@@ -26,8 +26,8 @@ public class GameModel {
     private int doorCount = 0;
     private int buttonCount = 0;
 
-    private final int NUM_BATTERIES = 6;
-    private final int NUM_LEAVES = 6;
+    private static final int NUM_BATTERIES = 6;
+    private static final int NUM_LEAVES = 6;
 
     public GameModel() {
         this.spatialGrid = new SpatialGrid(80);
@@ -58,8 +58,8 @@ public class GameModel {
         // <-- initiate collectibles here, change values here by adding JTextFields??
         List<Collectible> collectibles = new ArrayList<>();
 
-        for (int i = 0; i < 6; i++) collectibles.add(new Battery(0, 0));
-        for (int i = 0; i < 6; i++) collectibles.add(new Leaf(0, 0));
+        for (int i = 0; i < 4; i++) collectibles.add(new Battery(0, 0));
+        for (int i = 0; i < 4; i++) collectibles.add(new Leaf(0, 0));
 
         spawnCollectibles(this.canvasWidth, this.canvasHeight, collectibles);
 
