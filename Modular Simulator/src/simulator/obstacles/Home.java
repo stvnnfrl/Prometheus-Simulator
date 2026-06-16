@@ -29,7 +29,7 @@ public class Home implements Obstacle {
     }
 
     public boolean isComplete() {
-        return collected >= totalCollectibles;
+        return totalCollectibles > 0 && collected >= totalCollectibles;
     }
 
     public void resetCollected() {

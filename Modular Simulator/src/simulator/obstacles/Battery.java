@@ -24,9 +24,7 @@ public class Battery implements Collectible {
     }
 
     @Override
-    public boolean isCollected() {
-        return isCollected;
-    }
+    public boolean isFullyCollected() { return  isCollected; }
 
     @Override
     public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {

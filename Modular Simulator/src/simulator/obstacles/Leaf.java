@@ -8,33 +8,43 @@ import java.util.List;
 import java.util.Objects;
 
 public class Leaf implements Collectible {
-    private final Image sprite;
+    private final Image[] stages = new Image[5];
 
     private int x, y;
-    private final int LEAF_W = 20;
-    private final int LEAF_H = 20;
+    private final int LEAF_W = 80;
+    private final int LEAF_H = 80;
 
-    private boolean isCollected = false;
+    public static final int MAX_HP = 10;
+    private int hp = 10;
 
     public Leaf(int x, int y) {
         this.x = x;
         this.y = y;
-        this.sprite = new ImageIcon(Objects.requireNonNull(getClass().getResource("/Leaf.png"))).getImage();
+        this.stages[0] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/Leaf.png"))).getImage();
+        this.stages[1] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/LeafBitten1.png"))).getImage();
+        this.stages[2] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/LeafBitten2.png"))).getImage();
+        this.stages[3] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/LeafBitten3.png"))).getImage();
+        this.stages[4] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/LeafBitten4.png"))).getImage();
     }
 
+    public void bite() { if (hp > 0) hp--; }
+
     @Override
-    public boolean isCollected() {
-        return isCollected;
+    public boolean isFullyCollected() { return hp <= 0; }
+
+    public Image getCurrentSprite() {
+        if (hp <= 0) { return null; }
+        return stages[(MAX_HP - hp) / (MAX_HP / stages.length)];
     }
 
     @Override
     public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
-        if (isCollected) return;
+        if (isFullyCollected()) return;
 
         for (Avatar a : avatars) {
             if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem()) {
                 a.pickUp(this);
-                isCollected = true;
+                bite();
                 break;
             }
         }
@@ -52,8 +62,8 @@ public class Leaf implements Collectible {
 
     @Override
     public void draw(Graphics g) {
-        if (isCollected) return;
-        g.drawImage(sprite, x, y, LEAF_W, LEAF_H, null);
+        if (isFullyCollected()) return;
+        g.drawImage(getCurrentSprite(), x, y, LEAF_W, LEAF_H, null);
     }
 
     @Override

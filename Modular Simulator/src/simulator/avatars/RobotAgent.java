@@ -17,7 +17,9 @@ public class RobotAgent implements Avatar {
     private int y;
     private final int size;
     private final int radius;
-    private final Image sprite;
+
+    private final Image spriteIdle;
+    private final Image spriteCarrying;
 
     private Collectible carriedItem;
 
@@ -26,9 +28,8 @@ public class RobotAgent implements Avatar {
         this.y = y;
         this.size = size;
         this.radius = size / 2;
-        this.sprite = new ImageIcon(
-                Objects.requireNonNull(getClass().getResource("/RobotAgent.png"))
-        ).getImage();
+        this.spriteIdle = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgent.png"))).getImage();
+        this.spriteCarrying = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgentCarrying.png"))).getImage();
     }
 
     public int getX()    { return x; }
@@ -135,7 +136,8 @@ public class RobotAgent implements Avatar {
     private int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
     public void draw(Graphics g) {
-        g.drawImage(sprite, x, y, size, size, null);
+        Image current = isCarryingItem() ? spriteCarrying : spriteIdle;
+        g.drawImage(current, x, y, size, size, null);
     }
 
     // <----------------------- Item methods ---------------------------->

@@ -13,8 +13,14 @@ public class RandomMotionGameModular extends JFrame {
     private final JTextField obsWidthField;
     private final JTextField obsHeightField;
 
+    private final JLabel timerLabel;
+    private Timer simulatorTimer;
+    private int elapsedSeconds;
+
     private final GameModel model;
     private final GamePanel gamePanel;
+
+    private boolean hasStarted = false;
 
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
@@ -31,12 +37,25 @@ public class RandomMotionGameModular extends JFrame {
         JButton startBtn = new JButton("Start");
         JButton stopBtn  = new JButton("Stop");
 
+        timerLabel = new JLabel();
+        timerLabel.setFont(new Font("Monospaced", Font.BOLD, 14));
+        timerLabel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(Color.GRAY, 1),
+            BorderFactory.createEmptyBorder(2, 6, 2, 6)
+        ));
+        timerLabel.setMinimumSize(new Dimension(105, 25));
+        timerLabel.setPreferredSize(new Dimension(105, 25));
+        timerLabel.setMaximumSize(new Dimension(105, 25));
+        timerLabel.setText("Timer: 0s");
+
         MovementStrategy[] strategies = new MovementStrategy[] {
             new RandomWalkStrategy(),
             new SeekCenterStrategy(),
-            new DriftRightStrategy()
+            new DriftRightStrategy(),
+            new UserInputStrategy()
         };
         JComboBox<MovementStrategy> strategyBox = new JComboBox<>(strategies);
+
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
         JButton addDoorBtn       = new JButton("Add a Door");
@@ -60,32 +79,49 @@ public class RandomMotionGameModular extends JFrame {
         obstacleButtons.add(clearObsBtn);
 
         // <----------- Add input fields for customizable obstacle size --------->
-        JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel inputGrid = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(2, 4, 2, 4);
+        gbc.anchor = GridBagConstraints.WEST;
+
         obsWidthField = new JTextField(4);
         obsHeightField = new JTextField(4);
-
-        obstacleInputs.add(new JLabel("Width (px, 40–150):"));
-        obstacleInputs.add(obsWidthField);
         obsWidthField.setText("40");
-        obsWidthField.setBorder(BorderFactory.createEmptyBorder());
-
-        obstacleInputs.add(new JLabel("Height (px, 40-150):"));
-        obstacleInputs.add(obsHeightField);
         obsHeightField.setText("40");
-        obsHeightField.setBorder(BorderFactory.createEmptyBorder());
+
+        gbc.gridx = 0; gbc.gridy = 0;
+        inputGrid.add(new JLabel("Width (px, 40–150):"), gbc);
+        gbc.gridx = 1;
+        inputGrid.add(obsWidthField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1;
+        inputGrid.add(new JLabel("Height (px, 40–150):"), gbc);
+        gbc.gridx = 1;
+        inputGrid.add(obsHeightField, gbc);
 
         obstaclePanel.add(obstacleButtons);
+
+        obstacleInputs.add(inputGrid);
         obstaclePanel.add(obstacleInputs);
 
         controls.add(startBtn);
         controls.add(stopBtn);
+        controls.add(timerLabel);
         controls.add(new JLabel("Strategy:"));
         controls.add(strategyBox);
         controls.add(obstaclePanel);
 
         // <-------------------- Start and Stop ---------------------->
         startBtn.addActionListener(e -> {
+            if (!hasStarted) {
+                model.spawnCollectibles();
+                hasStarted = true;
+            }
+
             gamePanel.start();
+
+            simulatorTimer.start();
 
             addStaticObsBtn.setEnabled(false);
             addDoorBtn.setEnabled(false);
@@ -97,11 +133,58 @@ public class RandomMotionGameModular extends JFrame {
 
         stopBtn.addActionListener(e -> {
             gamePanel.stop();
+            simulatorTimer.stop();
 
             addStaticObsBtn.setEnabled(true);
             addDoorBtn.setEnabled(model.getDoorCount() < 3);
             addButtonBtn.setEnabled(model.getButtonCount() < 3);
             clearObsBtn.setEnabled(true);
+        });
+
+        // <-------------------- Timer ------------------------->
+        elapsedSeconds = 0;
+        simulatorTimer = new Timer(1000, e -> {
+            elapsedSeconds++;
+            timerLabel.setText("Timer: " + elapsedSeconds + "s");
+
+            if (elapsedSeconds >= 60) {
+                elapsedSeconds = 0;
+                timerLabel.setText("Timer: 0s");
+                model.resetMap();
+
+
+                // at every reset, stop the simulation
+                gamePanel.stop();
+                simulatorTimer.stop();
+
+                hasStarted = false;
+
+                addStaticObsBtn.setEnabled(true);
+                addDoorBtn.setEnabled(model.getDoorCount() < 3);
+                addButtonBtn.setEnabled(model.getButtonCount() < 3);
+                clearObsBtn.setEnabled(true);
+
+                // show new avatar positions after stopping
+                gamePanel.repaint();
+            }
+        });
+
+        gamePanel.setOnWin(() -> {
+            elapsedSeconds = 0;
+            timerLabel.setText("Timer: 0s");
+            model.resetMap();
+
+            gamePanel.stop();
+            simulatorTimer.stop();
+
+            hasStarted = false;
+
+            addStaticObsBtn.setEnabled(true);
+            addDoorBtn.setEnabled(model.getDoorCount() < 3);
+            addButtonBtn.setEnabled(model.getButtonCount() < 3);
+            clearObsBtn.setEnabled(true);
+
+            gamePanel.repaint();
         });
 
 
@@ -127,7 +210,7 @@ public class RandomMotionGameModular extends JFrame {
         });
 
 
-        // <------------------ Adding doors instead of moving obs ---------------->
+        // <------------ Adding doors instead of moving obs ----------->
         gamePanel.setOnObstaclePlaced(obs -> {
             if (obs instanceof Door) {
                 model.incrementDoorCount();

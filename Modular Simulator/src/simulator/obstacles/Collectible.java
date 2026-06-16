@@ -1,8 +1,7 @@
 package simulator.obstacles;
 
 public interface Collectible extends Obstacle {
-    boolean isCollected();
-
+    boolean isFullyCollected();
     int getWidth();
     int getHeight();
 }

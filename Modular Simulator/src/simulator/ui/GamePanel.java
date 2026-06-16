@@ -2,6 +2,7 @@ package simulator.ui;
 
 import simulator.avatars.Avatar;
 import simulator.movement.MovementStrategy;
+import simulator.movement.UserInputStrategy;
 import simulator.obstacles.*;
 
 import javax.swing.*;
@@ -14,7 +15,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
     // The view should only read from GameModel
     private final GameModel model;
-    private final Timer timer;
+    private final Timer gameLoopTimer;
 
     private boolean isPlacingObs = false;
     private Obstacle pendingObs = null;
@@ -23,11 +24,13 @@ public class GamePanel extends JPanel implements ActionListener {
 
     private Consumer<Obstacle> onObstaclePlaced;
 
+    private Runnable onWin;
+
     public GamePanel(GameModel model) {
         setBackground(new Color(60, 60, 60));
         setFocusable(true);
 
-        timer = new Timer(16, this);
+        gameLoopTimer = new Timer(16, this);
         this.model = model;
 
         // mouse click = place obstacle
@@ -91,22 +94,13 @@ public class GamePanel extends JPanel implements ActionListener {
             }
         });
 
-
-        /*
-        // O to open and close doors
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("O"), "toggleDoor");
-        getActionMap().put("toggleDoor", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-               model.toggleDoors();
-            }
-        });
-        */
+        // user input to move agents
+        setupWASD();
     }
 
-    public void start() { if (!timer.isRunning()) timer.start(); }
+    public void start() { if (!gameLoopTimer.isRunning()) gameLoopTimer.start(); }
 
-    public void stop() { if (timer.isRunning()) timer.stop(); }
+    public void stop() { if (gameLoopTimer.isRunning()) gameLoopTimer.stop(); }
 
     public void startStaticPlacement(int w, int h) {
         Obstacle obs = model.createStaticObstacle(0, 0, w, h);
@@ -176,6 +170,10 @@ public class GamePanel extends JPanel implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         model.update(getWidth(), getHeight());
         repaint();
+
+        if (model.isWin()) {
+            onWin.run();
+        }
     }
 
     @Override
@@ -191,7 +189,7 @@ public class GamePanel extends JPanel implements ActionListener {
         g.setColor(Color.WHITE);
         g.drawString("Obstacles: " + obstacles.size() +
             " | Strategy: " + (movementStrategy != null ? movementStrategy.name() : "None") +
-            " | Running: " + (timer.isRunning() ? "Yes" : "No"), 10, 15);
+            " | Running: " + (gameLoopTimer.isRunning() ? "Yes" : "No"), 10, 15);
 
         if (isPlacingObs && pendingObs != null) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -202,8 +200,40 @@ public class GamePanel extends JPanel implements ActionListener {
         }
     }
 
-    // <--------------------------- Placing at max 3 doors -------------------------->
+    // <--------------- Placing at max 3 doors -------------->
     public void setOnObstaclePlaced(Consumer<Obstacle> callback) {
         this.onObstaclePlaced = callback;
     }
+
+    // <------------------ Check win -------------------->
+    public void setOnWin(Runnable onWin) {
+        this.onWin = onWin;
+    }
+
+    // <--------------- Methods for WASD -------------------->
+    private void setupWASD() {
+        bindKey("W", "released W", "moveUp", "moveUpStop", KeyEvent.VK_W);
+        bindKey("A", "released A", "moveLeft", "moveLeftStop", KeyEvent.VK_A);
+        bindKey("S", "released S", "moveDown", "moveDownStop", KeyEvent.VK_S);
+        bindKey("D", "released D", "moveRight", "moveRightStop", KeyEvent.VK_D);
+    }
+
+    private void bindKey(String press, String release, String pressAction, String releaseAction, int keyCode) {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(press), pressAction);
+        getActionMap().put(pressAction, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (model.getMovementStrategy() instanceof UserInputStrategy u) u.keyPressed(keyCode);
+            }
+        });
+
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(release), releaseAction);
+        getActionMap().put(releaseAction, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (model.getMovementStrategy() instanceof UserInputStrategy u) u.keyReleased(keyCode);
+            }
+        });
+    }
+
 }
