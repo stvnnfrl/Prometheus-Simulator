@@ -12,7 +12,7 @@ import java.util.Random;
 
 public class GameModel {
     private int canvasWidth, canvasHeight;
-    private static final int NUM_AVATARS = 1; // 12 originally
+    private static final int NUM_AVATARS = 12; // 12 originally
     private static final int AVATAR_SIZE = 35;
 
     private final SpatialGrid spatialGrid;
@@ -60,19 +60,24 @@ public class GameModel {
 
         int numberOfBatteries = 4;
         int numberOfLeaves = 1;
+        int numberOfCrates = 1;
 
         for (int i = 0; i < numberOfBatteries; i++) collectibles.add(new Battery(0, 0));
         for (int i = 0; i < numberOfLeaves; i++) collectibles.add(new Leaf(0, 0));
+        for (int i = 0; i < numberOfCrates; i++) collectibles.add(new Crate(0, 0));
 
         scatterCollectibles(this.canvasWidth, this.canvasHeight, collectibles);
+
+        for (Collectible c : collectibles) {
+            spatialGrid.insertObstacle(c);
+        }
 
         Home h = (Home) obstacles.stream()
             .filter(o -> o instanceof Home)
             .findFirst()
             .orElse(null);
 
-
-        if (h != null) h.setTotalCollectible(numberOfBatteries + numberOfLeaves * Leaf.MAX_HP);
+        if (h != null) h.setTotalCollectible(numberOfBatteries + numberOfLeaves * Leaf.MAX_HP + numberOfCrates);
     }
 
     public  List<Avatar> getAvatars() { return avatars; }
@@ -179,7 +184,7 @@ public class GameModel {
     public void update(int canvas_width, int canvas_height) {
         // Update dynamic obstacles first (avatar-safe)
         for (Obstacle obs : obstacles) {
-            obs.update(canvas_width, canvas_height, avatars);
+            obs.update(canvas_width, canvas_height, avatars, obstacles);
             spatialGrid.updateObstacle(obs);
         }
 

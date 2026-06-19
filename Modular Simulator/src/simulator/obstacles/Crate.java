@@ -1,0 +1,341 @@
+package simulator.obstacles;
+
+import simulator.avatars.Avatar;
+
+import javax.imageio.ImageTranscoder;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.geom.Point2D;
+import java.util.List;
+import java.util.Objects;
+
+public class Crate implements Collectible {
+    private Image sprite;
+
+    private double x, y;
+    private final int CRATE_SIZE = 60;
+
+    private double angle = 0;
+    private final double mass = 4.0;
+    private final double inertia = (1.0 / 6.0) * mass * CRATE_SIZE * CRATE_SIZE;
+
+    private static final double TORQUE_SCALE = 0.05;
+
+    private boolean isCollected = false; // controls draw/update visibility
+    private boolean delivered = false;   // controls isFullyCollected (removal from list)
+    private int pendingProgress = 0;
+
+    public record CollisionInfo(double contactX, double contactY, double penetration, double normalX, double normalY) {}
+
+    public Crate(int x, int y) {
+        this.x = x;
+        this.y = y;
+        this.sprite = new ImageIcon(Objects.requireNonNull(getClass().getResource("/Crate.png"))).getImage();
+    }
+
+    // <----------------- Circle vs rotated box (change of coordinate) ----------------->
+    public CollisionInfo checkAvatarCollision(double cx, double cy, double radius) {
+
+        // Box rotated by angle 30 deg
+        double cos = Math.cos(-angle);
+        double sin = Math.sin(-angle);
+        double dx = cx - x;
+        double dy = cy - y;
+        double localX = dx * cos - dy * sin;
+        double localY = dx * sin + dy * cos;
+
+        // Find the closest point of the square from the circle's center
+        double half = CRATE_SIZE / 2.0;
+        double closestX = Math.max(-half, Math.min(localX, half));
+        double closestY = Math.max(-half, Math.min(localY, half));
+
+        double distX = localX - closestX;
+        double distY = localY - closestY;
+        double distSq = distX * distX + distY * distY;
+
+        if (distSq > radius * radius) return null;
+
+        double cosBack = Math.cos(angle);
+        double sinBack = Math.sin(angle);
+        double worldClosestX = closestX * cosBack - closestY * sinBack + x;
+        double worldClosestY = closestX * sinBack + closestY * cosBack + y;
+
+        double dist = Math.sqrt(distSq);
+        double penetration = radius - dist;
+
+        double normalX, normalY;
+        if (dist > 1e-6) {
+            normalX = distX / dist;
+            normalY = distY / dist;
+        } else {
+            normalX = 0;
+            normalY = -1;
+        }
+
+        return new CollisionInfo(worldClosestX, worldClosestY, penetration, normalX, normalY);
+    }
+
+    // <----------------------- Push + torque response ---------------------------->
+    /** Avatar's own movement step (see RobotAgent.collides()) calls this function, or it would otherwise overlap
+     * the box. We move the crate by (dx, dy) - the step the avatar is trying to take, scaled by mass (see below) -
+     * so the crate is displaced in lockstep with the avatar (creating no overlap).
+     *
+     * If several avatars are touching the crate in the same frame, each one calls this in
+     * turn, and each push lands on top of wherever the previous push left the crate - so the
+     * crate's net displacement for the frame is the (additive) sum of every avatar's push
+     *
+     * Returns true if the crate actually moved. If it's pinned against a wall/obstacle and
+     * can't move, this returns false so the caller knows to keep the avatar blocked too,
+     * instead of letting it overlap a crate that has nowhere to go.
+     *
+     * avatarMass lets a heavier crate resist a single pusher: each avatar only transfers its
+     * mass share of the step (avatarMass / this.mass). This allows for avatar collaboration.
+     */
+
+    public boolean pushBy(double dx, double dy, double contactX, double contactY,
+                          List<Obstacle> obstacles, int panelW, int panelH, double avatarMass) {
+        if (dx == 0 && dy == 0) return false;
+
+        double massShare = avatarMass / mass;
+        double scaleDx = dx * massShare;
+        double scaleDy = dy * massShare;
+
+        double beforeX = x;
+        double beforeY = y;
+
+        // r = vector from crate center to collision point
+        double rx = contactX - x;
+        double ry = contactY - y;
+
+        x += scaleDx;
+        y += scaleDy;
+
+        double torque = rx * scaleDy - ry * scaleDx;
+        angle += (torque / inertia) * TORQUE_SCALE;
+
+        // a push should never put the crate through a wall or another solid obstacle
+        resolveObstacleCollisions(obstacles, panelW, panelH);
+
+        return x != beforeX || y != beforeY;
+    }
+
+    // <-------------------- Separating-Axis Theorem for obstacles collision --------------------->
+
+    // Returns the 4 corners of the crate in world space, accounting for rotation
+    private Point2D.Double[] getCorners() {
+        double half = CRATE_SIZE / 2.0;
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+
+        // square centered at the crate's local origin (0, 0), before being rotated and translated to world space
+        double[][] local = {{-half, -half}, {half, -half}, {half, half}, {-half, half}};
+        Point2D.Double[] corners = new Point2D.Double[4];
+
+        for (int i = 0; i < 4; i++) {
+            double localX = local[i][0];
+            double localY = local[i][1];
+            double worldX = localX * cos - localY * sin + x;
+            double worldY = localX * sin + localY * cos + y;
+            corners[i] = new Point2D.Double(worldX, worldY);
+        }
+
+        return corners;
+    }
+
+    // Returns the 4 corners of an axis-aligned rectangle
+    private Point2D.Double[] getRectCorners(Rectangle r) {
+       return new Point2D.Double[] {
+           new Point2D.Double(r.x, r.y),
+           new Point2D.Double(r.x + r.width, r.y),
+           new Point2D.Double(r.x + r.width, r.y + r.height),
+           new Point2D.Double(r.x, r.y + r.height)
+       };
+    }
+
+    // Projects all corners onto an axis, returns [min, max]
+    private double[] projectOntoAxis(Point2D.Double[] corners, double axisX, double axisY) {
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+
+        for (Point2D.Double corner : corners) {
+            double proj = corner.x * axisX + corner.y * axisY;
+            min = Math.min(min, proj);
+            max = Math.max(max, proj);
+        }
+
+        return new double[]{min, max};
+    }
+
+    // SAT test between the crate and an axis-aligned obstacle rectangle
+    // Returns the minimum translation vector (MTV) to push the crate out, or null if no collision
+    private Point2D.Double satResolve(Rectangle obstacleRect) {
+        Point2D.Double[] crateCorners = getCorners();
+        Point2D.Double[] obsCorners = getRectCorners(obstacleRect);
+
+        double[][] axes = new double[4][2];
+
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        axes[0] = new double[]{cos, sin};
+        axes[1] = new double[]{-sin, cos};
+        axes[2] = new double[]{1, 0};
+        axes[3] = new double[]{0, 1};
+
+        double minOverlap = Double.MAX_VALUE;
+        double mtvX = 0, mtvY = 0;
+
+        for (double[] axis : axes) {
+            double axisX = axis[0];
+            double axisY = axis[1];
+
+            double[] rangeA = projectOntoAxis(crateCorners, axisX, axisY);
+            double[] rangeB = projectOntoAxis(obsCorners, axisX, axisY);
+
+            if (rangeA[1] < rangeB[0] || rangeB[1] < rangeA[0]) {
+                return null; // separating axis found -> no collision
+            }
+
+            double overlap = Math.min(rangeA[1], rangeB[1]) - Math.max(rangeA[0], rangeB[0]);
+
+            if (overlap < minOverlap) {
+                minOverlap = overlap;
+
+                double crateCenterProj = x * axisX + y * axisY;
+                double obsCenterProj = (rangeB[0] + rangeB[1]) / 2.0;
+
+                double dir = (crateCenterProj < obsCenterProj) ? -1 : 1;
+                mtvX =  axisX * overlap * dir;
+                mtvY =  axisY * overlap * dir;
+            }
+        }
+
+        return new Point2D.Double(mtvX, mtvY);
+    }
+
+    public void resolveObstacleCollisions(List<Obstacle> obstacles, int panelW, int panelH) {
+        double half = CRATE_SIZE / 2.0;
+        double diag = half * Math.sqrt(2);
+
+        x = Math.max(diag, Math.min(x, panelW - diag));
+        y = Math.max(diag, Math.min(y, panelH - diag));
+
+        for (Obstacle o : obstacles) {
+            if (o == this) continue;
+            if (!o.blocksAvatarMovement()) continue;
+
+            Rectangle r = o.getCollisionBounds();
+            if (r.isEmpty()) continue;
+
+            Point2D.Double mtv = satResolve(r);
+            if (mtv != null) {
+                x += mtv.x;
+                y += mtv.y;
+            }
+        }
+    }
+
+    // <--------- Check if Crate is inside Home (rotation taken into account) ---------->
+    private boolean isFullyInsideHome(Rectangle homeBounds) {
+        Point2D.Double[] corners = getCorners();
+
+        for (Point2D.Double corner : corners) {
+            if (!homeBounds.contains((int) corner.x, (int) corner.y)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+
+    @Override
+    public boolean isFullyCollected() { return delivered && pendingProgress == 0; }
+
+
+    @Override
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
+        if (isFullyCollected()) return;
+
+        // Keep the crate legal each tick: still inside the play area
+        // and resolved against any wall/static obstacle it might now be resting against
+        resolveObstacleCollisions(obstacles, panelWidth, panelHeight);
+
+        // check if inside Home
+        for (Obstacle o: obstacles) {
+            if (o instanceof Home h) {
+                if (isFullyInsideHome(h.getPlacementBounds())) {
+                    isCollected = true;
+                    markDelivered();
+                }
+                break;
+            }
+        }
+    }
+
+    @Override
+    public boolean blocksAvatarMovement() {
+        return false;
+    }
+
+    @Override
+    public Rectangle getCollisionBounds() {
+        double r = (CRATE_SIZE * Math.sqrt(2)) / 2.0;
+
+        return new Rectangle(
+            (int)(x - r),
+            (int)(y - r),
+            (int)(2 * r),
+            (int)(2 * r)
+        );
+    }
+
+    @Override
+    public Rectangle getPlacementBounds() {
+        return new Rectangle((int) (x - CRATE_SIZE / 2.0), (int) (y - CRATE_SIZE / 2.0), CRATE_SIZE, CRATE_SIZE);
+    }
+
+    @Override
+    public void draw(Graphics g) {
+        if (isCollected) return;
+        Graphics2D g2d = (Graphics2D) g.create();
+        g2d.rotate(angle, x, y);
+        g2d.drawImage(sprite, (int) (x - CRATE_SIZE / 2.0), (int) (y - CRATE_SIZE / 2.0), CRATE_SIZE, CRATE_SIZE, null);
+        g2d.dispose();
+    }
+
+    @Override
+    public void drawPreview(Graphics2D g2d, boolean valid) {
+        g2d.setColor(valid ? new Color(0, 255, 0, 60) : new Color(255, 0, 0, 60));
+        g2d.fillRect((int) (x - CRATE_SIZE / 2.0), (int) (y - CRATE_SIZE / 2.0), CRATE_SIZE, CRATE_SIZE);
+        g2d.setColor(valid ? new Color(0, 255, 0, 180) : new Color(255, 0, 0, 180));
+        g2d.drawRect((int) (x - CRATE_SIZE / 2.0), (int) (y - CRATE_SIZE / 2.0), CRATE_SIZE, CRATE_SIZE);
+    }
+
+    @Override
+    public void setPosition(int x, int y) {
+        this.x = x + CRATE_SIZE / 2.0;
+        this.y = y + CRATE_SIZE / 2.0;
+    }
+
+
+    @Override
+    public int getWidth() { return CRATE_SIZE; }
+
+    @Override
+    public int getHeight() { return CRATE_SIZE; }
+
+    // <-------------- Send progress points to Home -------------->
+    public void markDelivered() {
+        if (!delivered) {
+            delivered = true;
+            pendingProgress = 1;
+        }
+    }
+
+    @Override
+    public int consumeProgress() {
+        int p = pendingProgress;
+        pendingProgress = 0;
+        return p;
+    }
+}

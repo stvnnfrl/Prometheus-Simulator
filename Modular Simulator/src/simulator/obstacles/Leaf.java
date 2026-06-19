@@ -15,7 +15,10 @@ public class Leaf implements Collectible {
     private final int LEAF_H = 80;
 
     public static final int MAX_HP = 10;
-    private int hp = 10;
+
+    private int hp = 10;                    // controls draw/update visibility
+    private boolean fullyDelivered = false; // controls isFullyCollected (removal from list)
+    private int pendingProgress = 0;
 
     public Leaf(int x, int y) {
         this.x = x;
@@ -27,10 +30,15 @@ public class Leaf implements Collectible {
         this.stages[4] = new ImageIcon(Objects.requireNonNull(getClass().getResource("/LeafBitten4.png"))).getImage();
     }
 
-    public void bite() { if (hp > 0) hp--; }
+    public void bite() {
+        if (hp > 0) {
+            hp--;
+        }
+    }
+
 
     @Override
-    public boolean isFullyCollected() { return hp <= 0; }
+    public boolean isFullyCollected() { return fullyDelivered && pendingProgress == 0; }
 
     public Image getCurrentSprite() {
         if (hp <= 0) { return null; }
@@ -38,7 +46,7 @@ public class Leaf implements Collectible {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         if (isFullyCollected()) return;
 
         for (Avatar a : avatars) {
@@ -50,9 +58,15 @@ public class Leaf implements Collectible {
         }
     }
 
+
+    @Override
+    public boolean blocksAvatarMovement() {
+        return false;
+    }
+
     @Override
     public Rectangle getCollisionBounds() {
-        return new Rectangle(x, y, 0, 0);
+        return new Rectangle(x, y, LEAF_W, LEAF_H);
     }
 
     @Override
@@ -62,7 +76,7 @@ public class Leaf implements Collectible {
 
     @Override
     public void draw(Graphics g) {
-        if (isFullyCollected()) return;
+        if (hp <= 0) return;
         g.drawImage(getCurrentSprite(), x, y, LEAF_W, LEAF_H, null);
     }
 
@@ -85,4 +99,19 @@ public class Leaf implements Collectible {
 
     @Override
     public int getHeight() { return this.LEAF_H; }
+
+
+    // <-------------- Send progress points to Home -------------->
+    @Override
+    public void markDelivered() {
+        pendingProgress = 1;
+        if (hp <= 0) fullyDelivered = true;
+    }
+
+    @Override
+    public int consumeProgress() {
+        int p = pendingProgress;
+        pendingProgress = 0;
+        return p;
+    }
 }

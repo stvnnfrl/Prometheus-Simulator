@@ -52,7 +52,7 @@ public class Door implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         if (isOpen && openAngle > -90) openAngle -= 3;
         if (!isOpen && openAngle < 0) openAngle += 3;
     }

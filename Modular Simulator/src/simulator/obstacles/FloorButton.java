@@ -28,7 +28,7 @@ public class FloorButton implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         if (linkedDoor == null) return;
 
         boolean pressedOnButton = false, blockedAtDoor = false;
@@ -54,8 +54,13 @@ public class FloorButton implements Obstacle {
     }
 
     @Override
+    public boolean blocksAvatarMovement() {
+        return false;
+    }
+
+    @Override
     public Rectangle getCollisionBounds() {
-        return new Rectangle(x, y, 0, 0);
+        return new Rectangle(x, y, BUTTON_W, BUTTON_H);
     }
 
     @Override

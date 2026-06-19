@@ -18,7 +18,7 @@ public class MovingRectObstacle implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         int remainingX = vx;
         int remainingY = vy;
         int guard = 0;

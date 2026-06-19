@@ -25,6 +25,10 @@ public interface Avatar {
     int getSize();
     int getRadius();
 
+    double getMass();
+    double getLastDeltaX();
+    double getLastDeltaY();
+
     Rectangle getBounds();
 
     void setPosition(int x, int y);
@@ -33,5 +37,5 @@ public interface Avatar {
 
     boolean isCarryingItem();
     void pickUp(Collectible item);
-    void deposit();
+    Collectible deposit();
 }

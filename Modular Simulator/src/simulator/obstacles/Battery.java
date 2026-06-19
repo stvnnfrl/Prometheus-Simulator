@@ -8,14 +8,15 @@ import java.util.List;
 import java.util.Objects;
 
 public class Battery implements Collectible {
-    private boolean isCollected = false;
-
     private final Image sprite;
 
     private int x, y;
     private final int BATTERY_W = 30;
     private final int BATTERY_H = 20;
 
+    private boolean pickedUp = false; // controls draw/update visibility
+    private boolean delivered = false; // controls isFullyCollected (removal from list)
+    private int pendingProgress = 0;
 
     public Battery(int x, int y) {
         this.x = x;
@@ -24,24 +25,29 @@ public class Battery implements Collectible {
     }
 
     @Override
-    public boolean isFullyCollected() { return  isCollected; }
+    public boolean isFullyCollected() { return delivered && pendingProgress == 0; }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
-        if (isCollected) return;
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
+        if (pickedUp) return;
 
         for (Avatar a : avatars) {
             if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem()) {
                 a.pickUp(this);
-                isCollected = true;
+                pickedUp = true;
                 break;
             }
         }
     }
 
     @Override
+    public boolean blocksAvatarMovement() {
+        return false;
+    }
+
+    @Override
     public Rectangle getCollisionBounds() {
-        return new Rectangle(x, y, 0, 0);
+        return new Rectangle(x, y, BATTERY_W, BATTERY_H);
     }
 
     @Override
@@ -51,7 +57,7 @@ public class Battery implements Collectible {
 
     @Override
     public void draw(Graphics g) {
-        if (isCollected) return;
+        if (pickedUp) return;
         g.drawImage(sprite, x, y, BATTERY_W, BATTERY_H, null);
     }
 
@@ -78,4 +84,20 @@ public class Battery implements Collectible {
     public int getHeight() {
         return this.BATTERY_H;
     }
+
+    // <-------------- Send progress points to Home -------------->
+    public void markDelivered() {
+        if (!delivered) {
+            delivered = true;
+            pendingProgress = 1;
+        }
+    }
+
+    @Override
+    public int consumeProgress() {
+        int p = pendingProgress;
+        pendingProgress = 0;
+        return p;
+    }
+
 }

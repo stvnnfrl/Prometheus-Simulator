@@ -38,18 +38,32 @@ public class Home implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         for (Avatar a : avatars) {
             if (getPlacementBounds().intersects(a.getBounds()) && a.isCarryingItem()) {
-                a.deposit();
-                collected++;
+               Collectible item = a.deposit();
+               if (item != null) {
+                   item.markDelivered();
+               }
+            }
+        }
+
+        for (Obstacle o : obstacles) {
+            if (o instanceof Collectible c) {
+                int p = c.consumeProgress();
+                collected += p;
             }
         }
     }
 
     @Override
+    public boolean blocksAvatarMovement() {
+        return false;
+    }
+
+    @Override
     public Rectangle getCollisionBounds() {
-        return new Rectangle(x, y, 0, 0);
+        return new Rectangle(x, y, HOME_W, HOME_H);
     }
 
     @Override

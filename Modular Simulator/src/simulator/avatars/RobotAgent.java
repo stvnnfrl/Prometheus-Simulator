@@ -18,6 +18,10 @@ public class RobotAgent implements Avatar {
     private final int size;
     private final int radius;
 
+    private final double mass = 1.0;
+    private double lastDeltaX = 0;
+    private double lastDeltaY = 0;
+
     private final Image spriteIdle;
     private final Image spriteCarrying;
 
@@ -53,6 +57,9 @@ public class RobotAgent implements Avatar {
         int dx = d.x;
         int dy = d.y;
 
+        lastDeltaX = dx;
+        lastDeltaY = dy;
+
         int remainingX = dx;
         int remainingY = dy;
 
@@ -64,7 +71,7 @@ public class RobotAgent implements Avatar {
                 int nx = clamp(x + stepX, 0, panelWidth - size);
 
 
-                if (!collides(nx, y, obstacles, allAvatars)) {
+                if (!collides(nx, y, obstacles, allAvatars, stepX, 0, panelWidth, panelHeight)) {
                     x = nx;
                     remainingX -= stepX;
                 } else {
@@ -75,7 +82,7 @@ public class RobotAgent implements Avatar {
             if (remainingY != 0) {
                 int ny = clamp(y + stepY, 0, panelHeight - size);
 
-                if (!collides(x, ny, obstacles, allAvatars)) {
+                if (!collides(x, ny, obstacles, allAvatars, 0, stepY, panelWidth, panelHeight)) {
                     y = ny;
                     remainingY -= stepY;
                 } else {
@@ -87,12 +94,33 @@ public class RobotAgent implements Avatar {
         }
     }
 
-    private boolean collides(int nx, int ny, List<Obstacle> obstacles, List<Avatar> agents) {
+
+    private boolean collides(int nx, int ny, List<Obstacle> obstacles, List<Avatar> agents,
+                             int stepX, int stepY, int panelWidth, int panelHeight) {
         int cx = nx + radius;
         int cy = ny + radius;
 
         // Obstacle collision (rectangle vs circle)
         for (Obstacle o : obstacles) {
+            if (o instanceof Crate crate) {
+                Crate.CollisionInfo info = crate.checkAvatarCollision(cx, cy, radius);
+                if (info == null) continue;
+
+                boolean moved = crate.pushBy(stepX, stepY, info.contactX(), info.contactY(), obstacles, panelWidth, panelHeight, getMass());
+
+                if (!moved) return true;
+
+                if (crate.checkAvatarCollision(cx, cy, radius) != null) {
+                    return true;
+                }
+
+                continue;
+            }
+
+
+            if (!o.blocksAvatarMovement()) continue;
+
+
             Rectangle r = o.getCollisionBounds();
             if (r.isEmpty()) continue;
             double rw = r.width;
@@ -152,7 +180,25 @@ public class RobotAgent implements Avatar {
     }
 
     @Override
-    public void deposit() {
+    public Collectible deposit() {
+        Collectible item = this.carriedItem;
         this.carriedItem = null;
+        return item;
+    }
+
+    // <---------- Method for Crate ----------->
+    @Override
+    public double getMass() {
+        return this.mass;
+    }
+
+    @Override
+    public double getLastDeltaX() {
+        return lastDeltaX;
+    }
+
+    @Override
+    public double getLastDeltaY() {
+        return lastDeltaY;
     }
 }

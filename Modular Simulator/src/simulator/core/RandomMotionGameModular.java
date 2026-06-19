@@ -192,6 +192,7 @@ public class RandomMotionGameModular extends JFrame {
         strategyBox.addActionListener(e -> {
             MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
             if (selected != null) model.setMovementStrategy(selected);
+            gamePanel.requestFocusInWindow();
         });
 
 
