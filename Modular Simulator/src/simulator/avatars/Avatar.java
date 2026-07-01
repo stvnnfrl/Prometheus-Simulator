@@ -3,6 +3,8 @@ package simulator.avatars;
 import simulator.movement.MovementStrategy;
 import simulator.obstacles.Collectible;
 import simulator.obstacles.Obstacle;
+import simulator.sensors.Environment;
+import simulator.sensors.Sensor;
 
 import java.awt.*;
 import java.util.*;
@@ -10,24 +12,20 @@ import java.util.List;
 
 
 public interface Avatar {
-    void step(
-            MovementStrategy strategy,
-            int panelWidth,
-            int panelHeight,
-            List<Obstacle> obstacles,
-            List<Avatar> allAvatars,
-            Random rng
-    );
+    void step(Environment environment, Random rng);
 
     int getX();
     int getY();
 
     int getSize();
     int getRadius();
+    void setStrategy(MovementStrategy strategy);
+    MovementStrategy getStrategy();
+
 
     double getMass();
-    double getLastDeltaX();
-    double getLastDeltaY();
+    double getIntendedDx();
+    double getIntendedDy();
 
     Rectangle getBounds();
 
@@ -38,4 +36,7 @@ public interface Avatar {
     boolean isCarryingItem();
     void pickUp(Collectible item);
     Collectible deposit();
+
+    // <----------- Sensor methods ------------>
+    float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y);
 }

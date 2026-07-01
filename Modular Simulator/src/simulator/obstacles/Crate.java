@@ -19,7 +19,7 @@ public class Crate implements Collectible {
     private final double mass = 4.0;
     private final double inertia = (1.0 / 6.0) * mass * CRATE_SIZE * CRATE_SIZE;
 
-    private static final double TORQUE_SCALE = 0.05;
+    private static final double TORQUE_SCALE = 0.2;
 
     private boolean isCollected = false; // controls draw/update visibility
     private boolean delivered = false;   // controls isFullyCollected (removal from list)
@@ -35,7 +35,6 @@ public class Crate implements Collectible {
 
     // <----------------- Circle vs rotated box (change of coordinate) ----------------->
     public CollisionInfo checkAvatarCollision(double cx, double cy, double radius) {
-
         // Box rotated by angle 30 deg
         double cos = Math.cos(-angle);
         double sin = Math.sin(-angle);
@@ -153,12 +152,12 @@ public class Crate implements Collectible {
     }
 
     // Projects all corners onto an axis, returns [min, max]
-    private double[] projectOntoAxis(Point2D.Double[] corners, double axisX, double axisY) {
+    private double[] projectOntoAxis(Point2D.Double[] corners, double axis_coord_x, double axis_coord_y) {
         double min = Double.MAX_VALUE;
         double max = -Double.MAX_VALUE;
 
         for (Point2D.Double corner : corners) {
-            double proj = corner.x * axisX + corner.y * axisY;
+            double proj = corner.x * axis_coord_x + corner.y * axis_coord_y;
             min = Math.min(min, proj);
             max = Math.max(max, proj);
         }
@@ -185,14 +184,14 @@ public class Crate implements Collectible {
         double mtvX = 0, mtvY = 0;
 
         for (double[] axis : axes) {
-            double axisX = axis[0];
-            double axisY = axis[1];
+            double axis_coord_X = axis[0];
+            double axis_coord_Y = axis[1];
 
-            double[] rangeA = projectOntoAxis(crateCorners, axisX, axisY);
-            double[] rangeB = projectOntoAxis(obsCorners, axisX, axisY);
+            double[] rangeA = projectOntoAxis(crateCorners, axis_coord_X, axis_coord_Y);
+            double[] rangeB = projectOntoAxis(obsCorners, axis_coord_X, axis_coord_Y);
 
             if (rangeA[1] < rangeB[0] || rangeB[1] < rangeA[0]) {
-                return null; // separating axis found -> no collision
+                return null; // separating axis found means no collision
             }
 
             double overlap = Math.min(rangeA[1], rangeB[1]) - Math.max(rangeA[0], rangeB[0]);
@@ -200,12 +199,12 @@ public class Crate implements Collectible {
             if (overlap < minOverlap) {
                 minOverlap = overlap;
 
-                double crateCenterProj = x * axisX + y * axisY;
+                double crateCenterProj = x * axis_coord_X + y * axis_coord_Y;
                 double obsCenterProj = (rangeB[0] + rangeB[1]) / 2.0;
 
                 double dir = (crateCenterProj < obsCenterProj) ? -1 : 1;
-                mtvX =  axisX * overlap * dir;
-                mtvY =  axisY * overlap * dir;
+                mtvX =  axis_coord_X * overlap * dir;
+                mtvY =  axis_coord_Y * overlap * dir;
             }
         }
 
@@ -337,5 +336,68 @@ public class Crate implements Collectible {
         int p = pendingProgress;
         pendingProgress = 0;
         return p;
+    }
+
+
+    // <-------------------- Sensor methods ----------------------->
+    @Override
+    public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
+        // transform world into crate local coordinates
+        double cos = Math.cos(-angle);
+        double sin = Math.sin(-angle);
+
+        // move crate center to origin (center becomes (0,0))
+        double rel_x = origin_x - x;
+        double rel_y = origin_y- y;
+
+        // rotate origin into crate space
+        double new_origin_x = rel_x * cos - rel_y * sin;
+        double new_origin_y = rel_x * sin + rel_y  * cos;
+
+        // rotate direction into crate space
+        double new_drection_x = direction_x * cos - direction_y * sin;
+        double new_direction_y = direction_x * sin + direction_y * cos;
+
+        double half = CRATE_SIZE / 2.0;
+
+        // slab method
+        double tx1, tx2;
+
+        if (Math.abs(new_drection_x) < 1e-9) {
+            tx1 = Double.NEGATIVE_INFINITY;
+            tx2 = Double.POSITIVE_INFINITY;
+        } else {
+            tx1 = (-half - new_origin_x) / new_drection_x;
+            tx2 = (half - new_origin_x) / new_drection_x;
+        }
+
+        double ty1, ty2;
+
+        if (Math.abs(new_direction_y) < 1e-9) {
+            ty1 = Double.NEGATIVE_INFINITY;
+            ty2 = Double.POSITIVE_INFINITY;
+        } else {
+            ty1 = (-half - new_origin_y) / new_direction_y;
+            ty2 = (half - new_origin_y) / new_direction_y;
+        }
+
+        double t_enter_x = Math.min(tx1, tx2);
+        double t_exit_x = Math.max(tx1, tx2);
+
+        double t_enter_y = Math.min(ty1, ty2);
+        double t_exit_y = Math.max(ty1, ty2);
+
+        double t_enter = Math.max(t_enter_x, t_enter_y);
+        double t_exit = Math.min(t_exit_x, t_exit_y);
+
+        // no hit
+        if (t_exit < 0 || t_enter > t_exit) {
+            return -1;
+        }
+
+        // ray starts inside box, though this may never happen
+        if (t_enter < 0) return (float) t_exit;
+
+        return (float) t_enter;
     }
 }

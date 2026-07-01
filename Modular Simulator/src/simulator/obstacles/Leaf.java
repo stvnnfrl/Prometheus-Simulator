@@ -11,8 +11,8 @@ public class Leaf implements Collectible {
     private final Image[] stages = new Image[5];
 
     private int x, y;
-    private final int LEAF_W = 80;
-    private final int LEAF_H = 80;
+    private final int LEAF_SIZE = 80;
+
 
     public static final int MAX_HP = 10;
 
@@ -66,26 +66,26 @@ public class Leaf implements Collectible {
 
     @Override
     public Rectangle getCollisionBounds() {
-        return new Rectangle(x, y, LEAF_W, LEAF_H);
+        return new Rectangle(x, y, LEAF_SIZE, LEAF_SIZE);
     }
 
     @Override
     public Rectangle getPlacementBounds() {
-        return new Rectangle(x, y, LEAF_W, LEAF_H);
+        return new Rectangle(x, y, LEAF_SIZE, LEAF_SIZE);
     }
 
     @Override
     public void draw(Graphics g) {
         if (hp <= 0) return;
-        g.drawImage(getCurrentSprite(), x, y, LEAF_W, LEAF_H, null);
+        g.drawImage(getCurrentSprite(), x, y, LEAF_SIZE, LEAF_SIZE, null);
     }
 
     @Override
     public void drawPreview(Graphics2D g2d, boolean valid) {
         g2d.setColor(valid ? new Color(0, 255, 0, 60) : new Color(255, 0, 0, 60));
-        g2d.fillRect(x, y, LEAF_W, LEAF_H);
+        g2d.fillRect(x, y, LEAF_SIZE, LEAF_SIZE);
         g2d.setColor(valid ? new Color(0, 255, 0, 180) : new Color(255, 0, 0, 180));
-        g2d.drawRect(x, y, LEAF_W, LEAF_H);
+        g2d.drawRect(x, y, LEAF_SIZE, LEAF_SIZE);
     }
 
     @Override
@@ -95,10 +95,10 @@ public class Leaf implements Collectible {
     }
 
     @Override
-    public int getWidth() { return this.LEAF_W; }
+    public int getWidth() { return this.LEAF_SIZE; }
 
     @Override
-    public int getHeight() { return this.LEAF_H; }
+    public int getHeight() { return this.LEAF_SIZE; }
 
 
     // <-------------- Send progress points to Home -------------->
@@ -113,5 +113,51 @@ public class Leaf implements Collectible {
         int p = pendingProgress;
         pendingProgress = 0;
         return p;
+    }
+
+
+    // <-------------------- Sensor methods ----------------------->
+    public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
+        double x_min = x;
+        double x_max = x + LEAF_SIZE;
+        double y_min = y;
+        double y_max = y + LEAF_SIZE;
+
+        double tx1, tx2;
+
+        if (Math.abs(direction_x) < 1e-9) {
+            tx1 = Double.NEGATIVE_INFINITY;
+            tx2 = Double.POSITIVE_INFINITY;
+        } else {
+            tx1 = (x_min - origin_x) / direction_x;
+            tx2 = (x_max - origin_x) / direction_x;
+        }
+
+        double ty1, ty2;
+
+        if (Math.abs(direction_y) < 1e-9) {
+            ty1 = Double.NEGATIVE_INFINITY;
+            ty2 = Double.POSITIVE_INFINITY;
+        } else {
+            ty1 = (y_min - origin_y) / direction_y;
+            ty2 = (y_max - origin_y) / direction_y;
+        }
+
+        double t_enter_x = Math.min(tx1, tx2);
+        double t_exit_x  = Math.max(tx1, tx2);
+
+        double t_enter_y = Math.min(ty1, ty2);
+        double t_exit_y  = Math.max(ty1, ty2);
+
+        double t_enter = Math.max(t_enter_x, t_enter_y);
+        double t_exit  = Math.min(t_exit_x,  t_exit_y);
+
+        if (t_exit < 0 || t_enter > t_exit) {
+            return -1;
+        }
+
+        if (t_enter < 0) return (float) t_exit;
+
+        return (float) t_enter;
     }
 }

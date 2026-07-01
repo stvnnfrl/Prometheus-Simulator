@@ -1,12 +1,12 @@
 package simulator.movement;
 
 import simulator.avatars.Avatar;
-import simulator.obstacles.Obstacle;
+import simulator.memory.MemoryManager;
+import simulator.sensors.SensorReading;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
@@ -22,12 +22,7 @@ public class UserInputStrategy implements MovementStrategy {
     }
 
     @Override
-    public String name() {
-        return "User Control";
-    }
-
-    @Override
-    public Point computeDelta(Avatar avatar, int panelWidth, int panelHeight, List<Obstacle> obstacles, Random rng) {
+    public Point computeDelta(Avatar avatar, SensorReading reading, MemoryManager memoryManager, Random rng) {
         int speed = 6;
         int dx = 0, dy = 0;
         if (keysPressed.contains(KeyEvent.VK_W)) dy -= speed;
@@ -36,6 +31,4 @@ public class UserInputStrategy implements MovementStrategy {
         if (keysPressed.contains(KeyEvent.VK_D)) dx += speed;
         return new Point(dx, dy);
     }
-
-    @Override public String toString() { return name(); }
 }

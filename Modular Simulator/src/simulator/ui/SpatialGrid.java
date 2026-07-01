@@ -8,6 +8,8 @@ import java.util.*;
 import java.util.List;
 
 public class SpatialGrid {
+    record CellKey(int x, int y) {}
+
     private final int cellSize;
 
     private final Map<CellKey, List<Obstacle>> obstacleCollisionCells = new HashMap<>();

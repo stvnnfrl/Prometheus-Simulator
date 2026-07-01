@@ -27,4 +27,7 @@ public interface Obstacle {
     void drawPreview(Graphics2D g2d, boolean valid);
 
     void setPosition(int x, int y);
+
+    // <----------- Sensor methods ------------>
+    float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y);
 }

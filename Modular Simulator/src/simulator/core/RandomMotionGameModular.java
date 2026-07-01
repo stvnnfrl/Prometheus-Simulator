@@ -8,6 +8,7 @@ import simulator.ui.GamePanel;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.Supplier;
 
 public class RandomMotionGameModular extends JFrame {
     private final JTextField obsWidthField;
@@ -48,13 +49,14 @@ public class RandomMotionGameModular extends JFrame {
         timerLabel.setMaximumSize(new Dimension(105, 25));
         timerLabel.setText("Timer: 0s");
 
-        MovementStrategy[] strategies = new MovementStrategy[] {
-            new RandomWalkStrategy(),
-            new SeekCenterStrategy(),
-            new DriftRightStrategy(),
-            new UserInputStrategy()
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input"};
+        Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
+            RandomWalkStrategy::new,
+            SeekCenterStrategy::new,
+            DriftRightStrategy::new,
+            UserInputStrategy::new
         };
-        JComboBox<MovementStrategy> strategyBox = new JComboBox<>(strategies);
+        JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
 
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
@@ -190,8 +192,8 @@ public class RandomMotionGameModular extends JFrame {
 
         // <-------------------- Set movement ---------------------->
         strategyBox.addActionListener(e -> {
-            MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
-            if (selected != null) model.setMovementStrategy(selected);
+            int i = strategyBox.getSelectedIndex();
+            if (i >= 0) model.setMovementStrategy(movementFactories[i]);
             gamePanel.requestFocusInWindow();
         });
 
@@ -252,10 +254,9 @@ public class RandomMotionGameModular extends JFrame {
         add(controls, BorderLayout.SOUTH);
         add(gamePanel, BorderLayout.CENTER);
 
-        model.setMovementStrategy(strategies[0]);
-
         pack();
         model.initiate(gamePanel.getWidth(), gamePanel.getHeight());
+        model.setMovementStrategy(RandomWalkStrategy::new);
 
         setResizable(false);
         setLocationRelativeTo(null);

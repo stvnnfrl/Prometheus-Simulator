@@ -147,7 +147,7 @@ public class GamePanel extends JPanel implements ActionListener {
             }
         }
 
-        for (Avatar a : model.getNearbyAvatars(r)) {
+        for (Avatar a : model.getAvatars()) {
             int radius = a.getRadius();
             int cx = a.getX() + radius;
             int cy = a.getY() + radius;
@@ -182,13 +182,11 @@ public class GamePanel extends JPanel implements ActionListener {
 
         List<Obstacle> obstacles = model.getObstacles();
         List<Avatar> avatars = model.getAvatars();
-        MovementStrategy movementStrategy = model.getMovementStrategy();
 
         for (Obstacle obs : obstacles) obs.draw(g);
         for (Avatar avatar : avatars)  avatar.draw(g);
         g.setColor(Color.WHITE);
         g.drawString("Obstacles: " + obstacles.size() +
-            " | Strategy: " + (movementStrategy != null ? movementStrategy.name() : "None") +
             " | Running: " + (gameLoopTimer.isRunning() ? "Yes" : "No"), 10, 15);
 
         if (isPlacingObs && pendingObs != null) {
@@ -200,15 +198,18 @@ public class GamePanel extends JPanel implements ActionListener {
         }
     }
 
+
     // <--------------- Placing at max 3 doors -------------->
     public void setOnObstaclePlaced(Consumer<Obstacle> callback) {
         this.onObstaclePlaced = callback;
     }
 
+
     // <------------------ Check win -------------------->
     public void setOnWin(Runnable onWin) {
         this.onWin = onWin;
     }
+
 
     // <--------------- Methods for WASD -------------------->
     private void setupWASD() {
@@ -221,19 +222,16 @@ public class GamePanel extends JPanel implements ActionListener {
     private void bindKey(String press, String release, String pressAction, String releaseAction, int keyCode) {
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(press), pressAction);
         getActionMap().put(pressAction, new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (model.getMovementStrategy() instanceof UserInputStrategy u) u.keyPressed(keyCode);
+            @Override public void actionPerformed(ActionEvent e) {
+                model.onKeyPressed(keyCode);
             }
         });
 
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(release), releaseAction);
         getActionMap().put(releaseAction, new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (model.getMovementStrategy() instanceof UserInputStrategy u) u.keyReleased(keyCode);
+            @Override public void actionPerformed(ActionEvent e) {
+                model.onKeyReleased(keyCode);
             }
         });
     }
-
 }

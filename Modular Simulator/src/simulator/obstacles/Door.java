@@ -129,8 +129,8 @@ public class Door implements Obstacle {
         return this.isOpen;
     }
 
-    // <------------------- Helpers -------------------------->
 
+    // <------------------- Door helpers -------------------------->
     private Rectangle getOpenBounds() {
         return switch (pivot) {
             case TOP_LEFT -> new Rectangle(x, y - DOOR_THICKNESS, DOORFRAME_REGION, DOOR_THICKNESS);
@@ -147,5 +147,53 @@ public class Door implements Obstacle {
             case BOTTOM_RIGHT -> new Rectangle(x + DOORFRAME_REGION - DOOR_THICKNESS, y, DOOR_THICKNESS, DOORFRAME_REGION);
             case TOP_RIGHT -> new Rectangle(x, y, DOORFRAME_REGION, DOOR_THICKNESS);
         };
+    }
+
+
+    // <-------------------- Sensor methods ----------------------->
+    public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
+        Rectangle r = getCollisionBounds();
+
+        double x_min = r.x;
+        double x_max = r.x + r.width;
+        double y_min = r.y;
+        double y_max = r.y + r.height;
+
+        double tx1, tx2;
+
+        if (Math.abs(direction_x) < 1e-9) {
+            tx1 = Double.NEGATIVE_INFINITY;
+            tx2 = Double.POSITIVE_INFINITY;
+        } else {
+            tx1 = (x_min - origin_x) / direction_x;
+            tx2 = (x_max - origin_x) / direction_x;
+        }
+
+        double ty1, ty2;
+
+        if (Math.abs(direction_y) < 1e-9) {
+            ty1 = Double.NEGATIVE_INFINITY;
+            ty2 = Double.POSITIVE_INFINITY;
+        } else {
+            ty1 = (y_min - origin_y) / direction_y;
+            ty2 = (y_max - origin_y) / direction_y;
+        }
+
+        double t_enter_x = Math.min(tx1, tx2);
+        double t_exit_x  = Math.max(tx1, tx2);
+
+        double t_enter_y = Math.min(ty1, ty2);
+        double t_exit_y  = Math.max(ty1, ty2);
+
+        double t_enter = Math.max(t_enter_x, t_enter_y);
+        double t_exit  = Math.min(t_exit_x,  t_exit_y);
+
+        if (t_exit < 0 || t_enter > t_exit) {
+            return -1;
+        }
+
+        if (t_enter < 0) return (float) t_exit;
+
+        return (float) t_enter;
     }
 }

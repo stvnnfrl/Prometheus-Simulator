@@ -4,22 +4,25 @@ import simulator.avatars.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
 import simulator.obstacles.FloorButton;
+import simulator.sensors.Environment;
 
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 
-public class GameModel {
+public class GameModel implements Environment {
     private int canvasWidth, canvasHeight;
-    private static final int NUM_AVATARS = 12; // 12 originally
-    private static final int AVATAR_SIZE = 35;
+    private static final int NUM_AVATARS = 1; // 12 originally
+    private static final int AVATAR_SIZE = 36;
+
+    private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;
 
     private final SpatialGrid spatialGrid;
 
     private final List<Obstacle> obstacles;
     private final List<Avatar> avatars;
-    private MovementStrategy movementStrategy = new RandomWalkStrategy();
 
     private final Random rng;
 
@@ -85,14 +88,12 @@ public class GameModel {
     public List<Obstacle> getObstacles() { return obstacles; }
 
     // <-------------------- Methods for movement --------------------------->
-    public MovementStrategy getMovementStrategy() {
-        return movementStrategy;
+    public void setMovementStrategy(Supplier<MovementStrategy> factory) {
+        this.currentStrategyFactory = factory;
+        for (Avatar a : avatars) {
+            a.setStrategy(factory.get());
+        }
     }
-
-    public void setMovementStrategy(MovementStrategy strategy) {
-        movementStrategy = strategy;
-    }
-
 
     // <-------------------- Methods for obstacles -------------------------->
     public void addRandomMovingObstacle(int canvas_width, int canvas_height) {
@@ -119,7 +120,8 @@ public class GameModel {
         return new StaticRectObstacle(x, y, w, h, c);
     }
 
-    // <---------------------------- Door methods ------------------------>
+
+    // <-------------------- Door methods ------------------------>
     public Obstacle createDoor(int x, int y) {
         if (doorCount >= 3) return null;
         return switch (doorCount) {
@@ -133,6 +135,7 @@ public class GameModel {
     public int getDoorCount() { return doorCount; }
 
     public void incrementDoorCount() { doorCount++; }
+
 
     // <------------------------ Button methods ---------------------------->
     public Obstacle createButton(int x, int y) {
@@ -168,6 +171,7 @@ public class GameModel {
 
     public void incrementButtonCount() { buttonCount++; }
 
+
     // <------------------------ Clear method ---------------------------->
     public void clearObstacles() {
         obstacles.removeIf(o -> !(o instanceof Home || o instanceof Collectible));
@@ -199,20 +203,7 @@ public class GameModel {
 
         // Move avatars with per-pixel collision safety
         for (Avatar a : avatars) {
-            Rectangle bounds = a.getBounds();
-
-            int r = a.getRadius();
-            Rectangle expandedBounds = new Rectangle(
-                bounds.x - r,
-                bounds.y - r,
-                bounds.width + 2 * r,
-                bounds.height + 2 * r
-            );
-
-            List<Obstacle> nearbyObs = spatialGrid.getNearbyObstacles(expandedBounds);
-            List<Avatar> nearbyAvatars = spatialGrid.getNearbyAvatars(expandedBounds);
-
-            a.step(movementStrategy, canvas_width, canvas_height, nearbyObs, nearbyAvatars, new Random(rng.nextLong()));
+            a.step( this, new Random(rng.nextLong()));
             spatialGrid.updateAvatar(a);
         }
     }
@@ -257,15 +248,6 @@ public class GameModel {
     }
 
 
-    // <------------------- Using the spacial grid ------------------->
-    public List<Obstacle> getNearbyObstacles(Rectangle r) {
-        return spatialGrid.getNearbyObstacles(r);
-    }
-
-    public List<Avatar> getNearbyAvatars(Rectangle r) {
-        return spatialGrid.getNearbyAvatars(r);
-    }
-
     // <---------------- Adding collectibles on the map ----------------->
     private void scatterCollectibles(int canvasWidth, int canvasHeight, List<Collectible> toSpawn) {
         for (Collectible item : toSpawn) {
@@ -297,7 +279,7 @@ public class GameModel {
     }
 
 
-    // <--------------- Map reset --------------->
+    // <------------------------- Map reset ----------------------------->
     public void resetMap() {
         // remove all collectibles
         obstacles.removeIf(o -> {
@@ -317,6 +299,7 @@ public class GameModel {
         }
         avatars.clear();
         scatterAvatarsToNonOverlapping(canvasWidth, canvasHeight);
+        setMovementStrategy(currentStrategyFactory);
     }
 
     public boolean isWin() {
@@ -328,4 +311,69 @@ public class GameModel {
 
         return home != null && home.isComplete();
     }
+
+
+    // <------------------------ User input ----------------------------->
+    public void onKeyPressed(int keyCode) {
+        for (Avatar a : avatars) {
+            if (a.getStrategy() instanceof UserInputStrategy u) u.keyPressed(keyCode);
+        }
+    }
+
+    public void onKeyReleased(int keyCode) {
+        for (Avatar a : avatars) {
+            if (a.getStrategy() instanceof UserInputStrategy u) u.keyReleased(keyCode);
+        }
+    }
+
+
+    // <-------------------- Environment interface ------------------->
+    @Override
+    public int getCanvasWidth() {
+        return canvasWidth;
+    }
+
+    @Override
+    public int getCanvasHeight() {
+        return canvasHeight;
+    }
+
+    @Override
+    public List<Obstacle> getObstaclesNear(int cx, int cy, int range) {
+        Rectangle search = new Rectangle(cx - range, cy - range, 2 * range, 2 * range);
+        return spatialGrid.getNearbyObstacles(search)
+            .stream()
+            .filter(o -> {
+                Rectangle r = o.getCollisionBounds();
+
+                int closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+                int closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
+
+                int dx = cx - closestX;
+                int dy = cy - closestY;
+
+                return dx * dx + dy * dy <= range * range;
+            })
+            .toList();
+    }
+
+    @Override
+    public List<Avatar> getAvatarsNear(int cx, int cy, int range) {
+        Rectangle search = new Rectangle(cx - range, cy - range, 2 * range, 2 * range);
+        return spatialGrid.getNearbyAvatars(search)
+            .stream()
+            .filter(a -> {
+                Rectangle r = a.getBounds();
+
+                int closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+                int closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
+
+                int dx = cx - closestX;
+                int dy = cy - closestY;
+
+                return dx * dx + dy * dy <= range * range;
+            })
+            .toList();
+    }
+
 }

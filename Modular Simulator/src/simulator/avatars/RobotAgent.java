@@ -1,16 +1,16 @@
 package simulator.avatars;
 
+import simulator.memory.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
+import simulator.sensors.*;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.*;
 import java.util.List;
-import java.util.Objects;
-import java.util.Random;
 
 public class RobotAgent implements Avatar {
-
     // Rendered shape: square
     // Collision shape: circle
     private int x;
@@ -18,14 +18,22 @@ public class RobotAgent implements Avatar {
     private final int size;
     private final int radius;
 
+    private MovementStrategy strategy;
+
     private final double mass = 1.0;
-    private double lastDeltaX = 0;
-    private double lastDeltaY = 0;
+    private double intendedDx = 0;
+    private double intendedDy = 0;
 
     private final Image spriteIdle;
     private final Image spriteCarrying;
 
     private Collectible carriedItem;
+
+    private final SensorManager sensorManager = new SensorManager();
+    private SensorReading lastReading;
+
+    private final MemoryManager memoryManager = new MemoryManager();
+
 
     public RobotAgent (int x, int y, int size) {
         this.x = x;
@@ -34,6 +42,14 @@ public class RobotAgent implements Avatar {
         this.radius = size / 2;
         this.spriteIdle = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgent.png"))).getImage();
         this.spriteCarrying = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgentCarrying.png"))).getImage();
+
+        // add sensors
+        sensorManager.add(new LiDARSensor(16, 120));
+
+        // add memory
+        memoryManager.add(new LocationMemory());
+        //memoryManager.add(new HistoryMemory(20));
+        memoryManager.add(new SpatialMemory(40));
     }
 
     public int getX()    { return x; }
@@ -45,33 +61,45 @@ public class RobotAgent implements Avatar {
 
     public Rectangle getBounds() { return new Rectangle(x, y, size, size); }
 
-    public void step(MovementStrategy strategy,
-                     int panelWidth,
-                     int panelHeight,
-                     List<Obstacle> obstacles,
-                     List<Avatar> allAvatars,
-                     Random rng) {
+    public void step(Environment env, Random rng) {
         if (strategy == null) return;
 
-        Point d = strategy.computeDelta(this, panelWidth, panelHeight, obstacles, rng);
+        int cx = x + radius;
+        int cy = y + radius;
+
+        int startX = x;
+        int startY = y;
+
+        // 1. Sensing phase
+        lastReading = sensorManager.scan(this, env);
+
+        // 2. Decision phase
+        Point d = strategy.computeDelta(this, lastReading, memoryManager, rng);
         int dx = d.x;
         int dy = d.y;
 
-        lastDeltaX = dx;
-        lastDeltaY = dy;
+        intendedDx = dx;
+        intendedDy = dy;
+        
+        // 3. Movement phase (still uses env for collision)
+        int remainingX = dx, remainingY = dy;
 
-        int remainingX = dx;
-        int remainingY = dy;
+        List<Obstacle> obstacles = env.getObstaclesNear(cx, cy, this.radius * 3);
+        List<Avatar> avatars = env.getAvatarsNear(cx, cy, 120);
+
+        int panelWidth = env.getCanvasWidth();
+        int panelHeight = env.getCanvasHeight();
 
         while (remainingX != 0 || remainingY != 0) {
+
             int stepX = Integer.signum(remainingX);
             int stepY = Integer.signum(remainingY);
 
             if (remainingX != 0) {
                 int nx = clamp(x + stepX, 0, panelWidth - size);
 
-
-                if (!collides(nx, y, obstacles, allAvatars, stepX, 0, panelWidth, panelHeight)) {
+                if (!collides(nx, y, obstacles, avatars,
+                    stepX, 0, panelWidth, panelHeight)) {
                     x = nx;
                     remainingX -= stepX;
                 } else {
@@ -82,7 +110,8 @@ public class RobotAgent implements Avatar {
             if (remainingY != 0) {
                 int ny = clamp(y + stepY, 0, panelHeight - size);
 
-                if (!collides(x, ny, obstacles, allAvatars, 0, stepY, panelWidth, panelHeight)) {
+                if (!collides(x, ny, obstacles, avatars,
+                    0, stepY, panelWidth, panelHeight)) {
                     y = ny;
                     remainingY -= stepY;
                 } else {
@@ -92,6 +121,11 @@ public class RobotAgent implements Avatar {
 
             if (Math.abs(remainingX) + Math.abs(remainingY) > 1000) break;
         }
+
+        // real displacement, post-collision
+        double actualDx = x - startX;  
+        double actualDy = y - startY;
+        memoryManager.update(this, lastReading, actualDx, actualDy);
     }
 
 
@@ -100,8 +134,9 @@ public class RobotAgent implements Avatar {
         int cx = nx + radius;
         int cy = ny + radius;
 
-        // Obstacle collision (rectangle vs circle)
         for (Obstacle o : obstacles) {
+
+            // Crate collision
             if (o instanceof Crate crate) {
                 Crate.CollisionInfo info = crate.checkAvatarCollision(cx, cy, radius);
                 if (info == null) continue;
@@ -117,10 +152,10 @@ public class RobotAgent implements Avatar {
                 continue;
             }
 
-
+            // Skip all collectibles
             if (!o.blocksAvatarMovement()) continue;
 
-
+            // Rectangle vs circle
             Rectangle r = o.getCollisionBounds();
             if (r.isEmpty()) continue;
             double rw = r.width;
@@ -128,7 +163,6 @@ public class RobotAgent implements Avatar {
             double rx = r.x;
             double ry = r.y;
 
-            // Find the closest point from rectangle to circle center
             double closestX = Math.max(rx, Math.min(cx, rx + rw));
             double closestY = Math.max(ry, Math.min(cy, ry + rh));
 
@@ -168,6 +202,14 @@ public class RobotAgent implements Avatar {
         g.drawImage(current, x, y, size, size, null);
     }
 
+    @Override
+    public void setStrategy(MovementStrategy strategy) {
+        this.strategy = strategy;
+    }
+
+    @Override
+    public MovementStrategy getStrategy() { return strategy; }
+
     // <----------------------- Item methods ---------------------------->
     @Override
     public boolean isCarryingItem() {
@@ -186,19 +228,57 @@ public class RobotAgent implements Avatar {
         return item;
     }
 
-    // <---------- Method for Crate ----------->
+    // <---------------------- Crate methods ----------------------->
     @Override
     public double getMass() {
         return this.mass;
     }
 
     @Override
-    public double getLastDeltaX() {
-        return lastDeltaX;
+    public double getIntendedDx() {
+        return intendedDx;
     }
 
     @Override
-    public double getLastDeltaY() {
-        return lastDeltaY;
+    public double getIntendedDy() {
+        return intendedDy;
+    }
+
+    // <-------------------- Sensor methods ----------------------->
+    @Override
+    public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
+        float cx = x + radius;
+        float cy = y + radius;
+        float r = radius;
+
+        // vector from ray origin to circle center
+        float lx = cx - origin_x;
+        float ly = cy - origin_y;
+
+        // projection of L onto ray direction
+        float time_to_closest_approach = lx * direction_x + ly * direction_y;
+
+        // distance^2 from circle center to ray
+        //    |L|² = |parallel|² + |perpendicular|²
+        // => |perpendicular|² = |L|² - |parallel|²
+        float perpendicular_squared = (lx * lx + ly * ly) - time_to_closest_approach * time_to_closest_approach;
+
+        // no hit
+        if (perpendicular_squared > r * r) return -1;
+
+        // half chord distance
+        float time_half_chord = (float) Math.sqrt(r * r - perpendicular_squared);
+
+        // entry intersection
+        float t0 = time_to_closest_approach - time_half_chord;
+        float t1 = time_to_closest_approach + time_half_chord;
+
+        // first valid hit
+        float t = (t0 >= 0) ? t0 : t1;
+
+        // ray points away from the circle (both intersection are behind the ray origin)
+        if (t < 0) return -1;
+
+        return t;
     }
 }
