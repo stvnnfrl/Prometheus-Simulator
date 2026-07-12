@@ -39,4 +39,10 @@ public interface Avatar {
 
     // <----------- Sensor methods ------------>
     float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y);
+
+
+    // <----------- Debug-only ------------>
+    // For SpatialMemoryViewer. Not for use by sensors/memory/strategies — agents must
+    // keep perceiving only through their own SensorManager/MemoryManager.
+    simulator.memory.SpatialMemory getSpatialMemoryDebugging();
 }

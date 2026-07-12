@@ -6,9 +6,13 @@ import simulator.obstacles.Obstacle;
 import java.util.List;
 
 public class LiDARSensor implements Sensor {
+    private static final boolean DEBUG_MODE = false;
+
     private final int directions_count;
     private final int maxRange;
     private final float[][] directions;
+
+    private HitSource[] lastSources;
 
     // default constructor (8 directions, 120 range)
     public LiDARSensor() {
@@ -47,6 +51,7 @@ public class LiDARSensor implements Sensor {
     @Override
     public float[] sense(Avatar self, Environment env) {
         float[] result = new float[directions_count];
+        HitSource[] sources = new HitSource[directions_count];
 
         int cx = self.getX() + self.getRadius();
         int cy = self.getY() + self.getRadius();
@@ -55,32 +60,55 @@ public class LiDARSensor implements Sensor {
         List<Avatar> avs = env.getAvatarsNear(cx, cy,  maxRange);
 
         for (int i = 0; i < directions_count; i++) {
-            result[i] = castRay(cx, cy, directions[i][0], directions[i][1], self, obs, avs, env);
+            RayHit hit = castRay(cx, cy, directions[i][0], directions[i][1], self, obs, avs, env);
+            result[i] = hit.distance();
+            sources[i] = hit.source();
         }
 
+        this.lastSources = sources;
         return result;
     }
 
-    private float castRay(int cx, int cy, float dx, float dy, Avatar self,
+    private record RayHit(float distance, HitSource source) {}
+
+    private RayHit castRay(int cx, int cy, float dx, float dy, Avatar self,
                           List<Obstacle> obstacles, List<Avatar> avatars, Environment env) {
         float closest = maxRange;
+        HitSource source = HitSource.NONE;
 
         float wallDist = distanceToWalls(cx, cy, dx, dy, env);
-        if (wallDist >= 0 && wallDist < closest) closest = wallDist;
+        if (wallDist >= 0 && wallDist < closest) {
+            closest = wallDist;
+            source = HitSource.WALL;
+        }
 
         for (Obstacle o : obstacles) {
+            if (!o.blocksLidarSensor()) continue;
             float t = o.rayIntersects(cx, cy, dx, dy);
-            if (t >= 0 && t < closest) closest = t;
+            if (t >= 0 && t < closest) {
+                closest = t;
+                source = HitSource.OBSTACLE;
+            }
         }
 
         for (Avatar a : avatars) {
             if (a == self) continue;
             float t = a.rayIntersects(cx, cy, dx, dy);
-            if (t >= 0 && t < closest) closest = t;
+            if (t >= 0 && t < closest) {
+                closest = t;
+                source = HitSource.AVATAR;
+            }
         }
 
-        return closest;
+        // For debugging
+        if (DEBUG_MODE && closest < maxRange) {
+            float hitX = cx + closest * dx;
+            float hitY = cy + closest * dy;
+            System.out.printf("[LiDAR Hit] Origin:(%d,%d) -> Hit:(%.2f,%.2f) | Dist: %.2f | Dir:(%.2f,%.2f) | Source: %s%n",
+                cx, cy, hitX, hitY, closest, dx, dy, source);
+        }
 
+        return new RayHit(closest, source);
     }
 
     private float distanceToWalls(int cx, int cy, float dx, float dy, Environment env) {
@@ -125,4 +153,6 @@ public class LiDARSensor implements Sensor {
     public float[][] getDirections() { return directions; }
 
     public int getMaxRange() { return maxRange; }
+
+    public HitSource[] getLastSources() { return lastSources; }
 }

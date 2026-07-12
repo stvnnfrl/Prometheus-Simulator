@@ -1,5 +1,6 @@
 package simulator.core;
 
+import simulator.debug.SpatialMemoryViewer;
 import simulator.movement.*;
 import simulator.obstacles.Door;
 import simulator.obstacles.FloorButton;
@@ -21,7 +22,11 @@ public class RandomMotionGameModular extends JFrame {
     private final GameModel model;
     private final GamePanel gamePanel;
 
-    private boolean hasStarted = false;
+    private boolean simulationHasStarted = false;
+
+    private static final boolean DEBUG_MODE = false;
+    private SpatialMemoryViewer spatialMemoryViewer;
+
 
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
@@ -116,9 +121,9 @@ public class RandomMotionGameModular extends JFrame {
 
         // <-------------------- Start and Stop ---------------------->
         startBtn.addActionListener(e -> {
-            if (!hasStarted) {
+            if (!simulationHasStarted) {
                 model.spawnCollectibles();
-                hasStarted = true;
+                simulationHasStarted = true;
             }
 
             gamePanel.start();
@@ -149,17 +154,19 @@ public class RandomMotionGameModular extends JFrame {
             elapsedSeconds++;
             timerLabel.setText("Timer: " + elapsedSeconds + "s");
 
-            if (elapsedSeconds >= 60) {
+            if (elapsedSeconds >= 60) { // originally 60
                 elapsedSeconds = 0;
                 timerLabel.setText("Timer: 0s");
                 model.resetMap();
+
+                if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
 
 
                 // at every reset, stop the simulation
                 gamePanel.stop();
                 simulatorTimer.stop();
 
-                hasStarted = false;
+                simulationHasStarted = false;
 
                 addStaticObsBtn.setEnabled(true);
                 addDoorBtn.setEnabled(model.getDoorCount() < 3);
@@ -176,10 +183,12 @@ public class RandomMotionGameModular extends JFrame {
             timerLabel.setText("Timer: 0s");
             model.resetMap();
 
+            if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
+
             gamePanel.stop();
             simulatorTimer.stop();
 
-            hasStarted = false;
+            simulationHasStarted = false;
 
             addStaticObsBtn.setEnabled(true);
             addDoorBtn.setEnabled(model.getDoorCount() < 3);
@@ -257,6 +266,12 @@ public class RandomMotionGameModular extends JFrame {
         pack();
         model.initiate(gamePanel.getWidth(), gamePanel.getHeight());
         model.setMovementStrategy(RandomWalkStrategy::new);
+
+        if (DEBUG_MODE) {
+            spatialMemoryViewer = new SpatialMemoryViewer(model.getAvatars(), model.getCanvasWidth(), model.getCanvasHeight());
+            spatialMemoryViewer.setVisible(true);
+            gamePanel.setOnSpatialMemoryViewerTick(spatialMemoryViewer::refresh);
+        }
 
         setResizable(false);
         setLocationRelativeTo(null);

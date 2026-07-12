@@ -4,9 +4,14 @@ import simulator.avatars.Avatar;
 import simulator.sensors.SensorReading;
 
 public class LocationMemory implements Memory {
-    private double estimated_x = 0, estimated_y = 0;
+    private double estimated_x, estimated_y; // (0,0) is the center of the robot
     private double min_x = 0, max_x = 0;
     private double min_y = 0, max_y = 0;
+
+    public LocationMemory(int spawnCenterX, int spawnCenterY) {
+        this.estimated_x = spawnCenterX;
+        this.estimated_y = spawnCenterY;
+    }
 
     @Override
     public String getName() {
@@ -24,8 +29,10 @@ public class LocationMemory implements Memory {
         min_y = Math.min(min_y, estimated_y);
         max_y = Math.max(estimated_y, max_y);
     }
-    public double getEstX() { return estimated_x; }
-    public double getEstY() { return estimated_y; }
+
+
+    public double getEstimatedX() { return estimated_x; }
+    public double getEstimatedY() { return estimated_y; }
     public double getEstimatedCenterX() { return (min_x + max_x) / 2.0; }
     public double getEstimatedCenterY() { return (min_y + max_y) / 2.0; }
 

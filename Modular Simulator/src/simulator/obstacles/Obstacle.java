@@ -30,4 +30,12 @@ public interface Obstacle {
 
     // <----------- Sensor methods ------------>
     float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y);
+
+    /**
+     * Whether this obstacle occupies physical space and should register as
+     * BLOCKED on LiDAR, regardless of how collision is resolved.
+     * Crate is solid (true) even though it overrides blocksAvatarMovement().
+     * Walkable obstacles (Battery, Button, Leaf, Home) override to false.
+     */
+    default boolean blocksLidarSensor() { return true; }
 }

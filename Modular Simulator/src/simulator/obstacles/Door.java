@@ -159,31 +159,33 @@ public class Door implements Obstacle {
         double y_min = r.y;
         double y_max = r.y + r.height;
 
-        double tx1, tx2;
+        double t_enter_x = Double.NEGATIVE_INFINITY;
+        double t_exit_x  = Double.POSITIVE_INFINITY;
 
         if (Math.abs(direction_x) < 1e-9) {
-            tx1 = Double.NEGATIVE_INFINITY;
-            tx2 = Double.POSITIVE_INFINITY;
+            if (origin_x < x_min || origin_x > x_max) {
+                return -1;
+            }
         } else {
-            tx1 = (x_min - origin_x) / direction_x;
-            tx2 = (x_max - origin_x) / direction_x;
+            double tx1 = (x_min - origin_x) / direction_x;
+            double tx2 = (x_max - origin_x) / direction_x;
+            t_enter_x = Math.min(tx1, tx2);
+            t_exit_x  = Math.max(tx1, tx2);
         }
 
-        double ty1, ty2;
+        double t_enter_y = Double.NEGATIVE_INFINITY;
+        double t_exit_y  = Double.POSITIVE_INFINITY;
 
         if (Math.abs(direction_y) < 1e-9) {
-            ty1 = Double.NEGATIVE_INFINITY;
-            ty2 = Double.POSITIVE_INFINITY;
+            if (origin_y < y_min || origin_y > y_max) {
+                return -1;
+            }
         } else {
-            ty1 = (y_min - origin_y) / direction_y;
-            ty2 = (y_max - origin_y) / direction_y;
+            double ty1 = (y_min - origin_y) / direction_y;
+            double ty2 = (y_max - origin_y) / direction_y;
+            t_enter_y = Math.min(ty1, ty2);
+            t_exit_y  = Math.max(ty1, ty2);
         }
-
-        double t_enter_x = Math.min(tx1, tx2);
-        double t_exit_x  = Math.max(tx1, tx2);
-
-        double t_enter_y = Math.min(ty1, ty2);
-        double t_exit_y  = Math.max(ty1, ty2);
 
         double t_enter = Math.max(t_enter_x, t_enter_y);
         double t_exit  = Math.min(t_exit_x,  t_exit_y);
@@ -197,3 +199,5 @@ public class Door implements Obstacle {
         return (float) t_enter;
     }
 }
+
+

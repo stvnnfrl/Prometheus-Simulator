@@ -1,8 +1,6 @@
 package simulator.ui;
 
 import simulator.avatars.Avatar;
-import simulator.movement.MovementStrategy;
-import simulator.movement.UserInputStrategy;
 import simulator.obstacles.*;
 
 import javax.swing.*;
@@ -12,7 +10,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class GamePanel extends JPanel implements ActionListener {
-
     // The view should only read from GameModel
     private final GameModel model;
     private final Timer gameLoopTimer;
@@ -25,6 +22,9 @@ public class GamePanel extends JPanel implements ActionListener {
     private Consumer<Obstacle> onObstaclePlaced;
 
     private Runnable onWin;
+
+    private Runnable onSpatialMemoryViewerTick;
+
 
     public GamePanel(GameModel model) {
         setBackground(new Color(60, 60, 60));
@@ -97,6 +97,7 @@ public class GamePanel extends JPanel implements ActionListener {
         // user input to move agents
         setupWASD();
     }
+
 
     public void start() { if (!gameLoopTimer.isRunning()) gameLoopTimer.start(); }
 
@@ -171,6 +172,8 @@ public class GamePanel extends JPanel implements ActionListener {
         model.update(getWidth(), getHeight());
         repaint();
 
+        if (onSpatialMemoryViewerTick != null) onSpatialMemoryViewerTick.run();
+
         if (model.isWin()) {
             onWin.run();
         }
@@ -208,6 +211,12 @@ public class GamePanel extends JPanel implements ActionListener {
     // <------------------ Check win -------------------->
     public void setOnWin(Runnable onWin) {
         this.onWin = onWin;
+    }
+
+
+    // <------------------ Debug viewer refresh -------------------->
+    public void setOnSpatialMemoryViewerTick(Runnable onSpatialMemoryViewerTick) {
+        this.onSpatialMemoryViewerTick = onSpatialMemoryViewerTick;
     }
 
 

@@ -5,9 +5,10 @@ Here are a few tasks to do
 2) Make map (correctly with obstacles, buttons, doors etc.) - Done
 
 3) Add Avatars (separation of concern) + sensors for environments state -- (This is so much harder than expected)
-- 1. verify that the A* pathfinding works.
-     One thing that we notice is that I thought there shouldn't be much freezing / random movement from the avatars, since
-     they are always looking for new frontiers to explore.
+We will assume that the LiDAR returns a ray that tells EXACTLY what obstacle it is. (HitSource.java)
+For future versions:
+- Implement Clustering and classification (DBSCAN to identify groups of points to represent an object).
+
 
 - 2. Second of all, we can push a crate onto an avatar (the crate slides under the avatar???)
 

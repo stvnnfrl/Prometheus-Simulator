@@ -24,9 +24,11 @@ public class SensorManager {
         return new SensorReading(
             lidar.getMaxRange(),
             lidar.getDirections(),
+            lidar.getLastSources(),
             readings.getOrDefault("LiDAR", new float[0]),
 
             readings.getOrDefault("Touch", new float[0]),
+
             readings.getOrDefault("Sound", new float[0])
         );
     }

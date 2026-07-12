@@ -1,114 +1,215 @@
 package simulator.movement;
 
 import simulator.avatars.Avatar;
-import simulator.memory.LocationMemory;
-import simulator.memory.MemoryManager;
-import simulator.memory.SpatialMemory;
+import simulator.memory.*;
 import simulator.sensors.SensorReading;
 
 import java.awt.Point;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
+
 
 public class SeekCenterStrategy implements MovementStrategy {
-    private static final double MAX_STEP = 4.0;
+    private static final double MAX_STEP = 5.0;
     private static final int SEARCH_RADIUS_CELLS = 25;
+    private static final int RECOVERY_SEARCH_RADIUS_CELLS = 15;
 
-    private static final double MIN_EXPLORED_WIDTH = 700.0;
-    private static final double MIN_EXPLORED_HEIGHT = 500.0;
+    boolean inRecoveryMode = false;
 
-    // per-avatar path state — strategy instance must be per-avatar, not shared
-    private List<int[]> currentPath = null;
-    private int pathIndex = 0;
+    // Default mode state (frontier exploration via A*)
+    private List<AStarPathfinder.Node> currentPath = null;
+    private int currentPathIndex = 0;
+    private int[] currentGoal = null;
+
+    // Recovery mode state (BFS escape to nearest FREE cell)
+    private List<BfsPathfinder.Node> recoveryPath = null;
+    private int recoveryIndex = 0;
+
+    private Long lastFailedGoalKey = null;
 
     @Override
     public Point computeDelta(Avatar self, SensorReading reading, MemoryManager memory, Random rng) {
+
         LocationMemory location = memory.get(LocationMemory.class);
         SpatialMemory spatial = memory.get(SpatialMemory.class);
         if (location == null || spatial == null) return new Point(0, 0);
 
-        boolean exploring = location.getExploredWidth() < MIN_EXPLORED_WIDTH
-            || location.getExploredHeight() < MIN_EXPLORED_HEIGHT;
+        //  Mode selection runs before anything else, once per tick
+        int curGx = spatial.getCurrentGx();
+        int curGy = spatial.getCurrentGy();
 
-        if (!exploring) {
-            return homeToward(location, rng);
+        double radius = self.getRadius();
+        double cx = spatial.getEstimatedX();
+        double cy = spatial.getEstimatedY();
+
+        boolean currentlyUnsafe = !spatial.isSafeToOccupyFootprint(cx, cy, radius);
+
+
+        boolean wasInRecovery = inRecoveryMode;
+        inRecoveryMode = currentlyUnsafe;
+
+        // Recovery cycle just ended (was unsafe last tick, and safe now).
+        // Blacklist the goal that was active and force a fresh replan so the avatar doesn't immediately
+        // walk right back toward the same frontier.
+        if (wasInRecovery && !inRecoveryMode){
+            if (currentGoal != null) {
+                lastFailedGoalKey = SpatialMemory.cellKey(currentGoal[0], currentGoal[1]);
+            }
+
+            currentGoal = null;
+            currentPath = null;
+            currentPathIndex = 0;
         }
 
-        // no path, finished path
-        if (currentPath == null || pathIndex >= currentPath.size()) {
-            replan(spatial);
+
+        if (inRecoveryMode) {
+            return computeRecoveryDelta(spatial, curGx, curGy, rng);
+        } else {
+            recoveryPath = null;
+            return computeDefaultDelta(spatial, curGx, curGy, rng);
+        }
+    }
+
+
+    // <--------------------------- Recovery mode method ------------------------------>
+    private Point computeRecoveryDelta(SpatialMemory spatial, int curGx, int curGy, Random rng) {
+        if (recoveryPath == null || recoveryPath.isEmpty() || recoveryIndex >= recoveryPath.size()) {
+            recoveryPath = BfsPathfinder.findRecoveryPath(spatial, curGx, curGy, RECOVERY_SEARCH_RADIUS_CELLS, spatial.getAvatarRadius());
+            recoveryIndex = 0;
         }
 
-        // invalidate path
-        if (currentPath != null && isPathInvalidated(spatial)) {
-            currentPath = null; // force replan next tick
+        if (recoveryPath.isEmpty()) {
+            if (spatial.isSafeToOccupyFootprint(spatial.getEstimatedX(), spatial.getEstimatedY(), spatial.getAvatarRadius())) {
+                return new Point(0, 0);
+            }
+            // Genuinely boxed in within the search radius
+            return new Point(rng.nextInt(9) - 4, rng.nextInt(9) - 4);
         }
 
-        // no reachable frontier found — fallback to gentle random nudge
-        if (currentPath == null || currentPath.isEmpty()) {
-            return new Point(rng.nextInt(5) - 2, rng.nextInt(5) - 2);
+
+        BfsPathfinder.Node target = recoveryPath.get(recoveryIndex);
+
+        // Advance when the center reaches the target cell
+        if (curGx == target.gx() && curGy == target.gy()) {
+            recoveryIndex++;
+
+            if (recoveryIndex >= recoveryPath.size()) {
+                return new Point(0, 0);
+            }
+
+            target = recoveryPath.get(recoveryIndex);
         }
 
-        int[] nextCell = currentPath.get(pathIndex);
-        int targetWorldX = nextCell[0] * spatial.getCellSize() + spatial.getCellSize() / 2;
-        int targetWorldY = nextCell[1] * spatial.getCellSize() + spatial.getCellSize() / 2;
 
-        double curX = spatial.getEstimated_x() + spatial.getAvatarRadius();
-        double curY = spatial.getEstimated_y() + spatial.getAvatarRadius();
+        return seekCell(spatial, target.gx(), target.gy(), true);
+    }
+
+
+    // <--------------------------- Normal mode methods-------------------------------->
+    private Point computeDefaultDelta(SpatialMemory spatial, int curGx, int curGy, Random rng) {
+        // Goal reached
+        if (currentGoal != null && curGx == currentGoal[0] && curGy == currentGoal[1]) {
+            currentGoal = null;
+            currentPath = null;
+            currentPathIndex = 0;
+            System.out.println("GOAL REACHED!"); // <------------------------------------------------------------------------------ test
+        }
+
+        // Current navigation plan is invalid or finished
+        if (currentGoal == null || currentPath == null || currentPath.isEmpty() || currentPathIndex >= currentPath.size()) {
+            System.out.println("I'm replanning!"); // <---------------------------------------------------------------------------- test
+            long __start = System.nanoTime();
+            replan(spatial, curGx, curGy);
+            System.out.printf("REPLAN-TIME: %.2fms%n", (System.nanoTime()-__start)/1_000_000.0);
+
+
+            // Still no path after replanning
+            if (currentGoal == null || currentPath == null || currentPath.isEmpty() || currentPathIndex >= currentPath.size()) {
+                return new Point(rng.nextInt(9) - 4, rng.nextInt(9) - 4);
+            }
+        }
+
+        AStarPathfinder.Node target = currentPath.get(currentPathIndex);
+
+        // Advance when the center reaches the target cell
+        if (curGx == target.gx() && curGy == target.gy()) {
+            currentPathIndex++;
+
+            if (currentPathIndex >= currentPath.size()) {
+                return new Point(0, 0);
+            }
+
+            target = currentPath.get(currentPathIndex);
+        }
+
+        return seekCell(spatial, target.gx(), target.gy(), false);
+    }
+
+
+    /**
+     * Picks a frontier goal and paths to it via A*.
+     * Goal continuity: keeps the existing goal (re-routing to it).
+     */
+    private void replan(SpatialMemory spatial, int curGx, int curGy) {
+        // If there is already a goal and is safe to stand on, compute A* from current position to that same goal
+        if (currentGoal != null && spatial.isSafeForPlanning(currentGoal[0], currentGoal[1])) {
+
+            List<AStarPathfinder.Node> path = AStarPathfinder.findPath(spatial, curGx, curGy, currentGoal[0], currentGoal[1]);
+
+            if (!path.isEmpty()) {
+                currentPath = path;
+                currentPathIndex = 0;
+                return;
+            }
+        }
+
+        List<int[]> frontiers = spatial.findFrontiers(SEARCH_RADIUS_CELLS);
+
+        if (tryFrontiers(spatial, curGx, curGy, frontiers)) return;
+
+        currentGoal = null;
+        currentPath = null;
+        currentPathIndex = 0;
+    }
+
+    private boolean tryFrontiers(SpatialMemory spatial, int curGx, int curGy, List<int[]> frontiers) {
+        for (int[] frontier : frontiers) {
+            // Skip the frontier that most recentrly triggered recovery
+            if (lastFailedGoalKey != null && SpatialMemory.cellKey(frontier[0], frontier[1]) == lastFailedGoalKey) {
+                continue;
+            }
+
+            List<AStarPathfinder.Node> path = AStarPathfinder.findPath(spatial, curGx, curGy, frontier[0], frontier[1]);
+
+            if (!path.isEmpty()) {
+                currentGoal = frontier;
+                currentPath = path;
+                currentPathIndex = 0;
+                lastFailedGoalKey = null;
+                return true;
+            }
+        }
+
+         return false;
+    }
+
+
+    // <--------------------------- Shared helper -------------------------------->
+    private Point seekCell(SpatialMemory spatial, int targetGx, int targetGy, boolean recovering) {
+        int targetWorldX = targetGx * spatial.getCellSize() + spatial.getCellSize() / 2;
+        int targetWorldY = targetGy * spatial.getCellSize() + spatial.getCellSize() / 2;
+
+        double curX = spatial.getEstimatedX();
+        double curY = spatial.getEstimatedY();
 
         double vx = targetWorldX - curX;
         double vy = targetWorldY - curY;
         double dist = Math.hypot(vx, vy);
 
-        if (dist < spatial.getCellSize() * 0.5) {
-            pathIndex++; // reached this waypoint, advance
-        }
-
         double len = Math.max(1e-6, dist);
-        int dx = (int) Math.round((vx / len) * MAX_STEP);
-        int dy = (int) Math.round((vy / len) * MAX_STEP);
-        return new Point(dx, dy);
-    }
+        double step = Math.min(MAX_STEP, dist);
+        int dx = (int) Math.round((vx / len) * step);
+        int dy = (int) Math.round((vy / len) * step);
 
-    private boolean isPathInvalidated(SpatialMemory spatial) {
-        // check only remaining waypoints
-        for (int i = pathIndex; i < currentPath.size(); i++) {
-            int[] cell = currentPath.get(i);
-            if (spatial.getState(cell[0], cell[1]) == SpatialMemory.CellState.BLOCKED) return true;
-        }
-        return false;
-    }
-
-    private void replan(SpatialMemory spatial) {
-        List<int[]> frontiers = spatial.findFrontiers(SEARCH_RADIUS_CELLS);
-        if (frontiers.isEmpty()) {
-            currentPath = null;
-            return;
-        }
-
-        int startGx = spatial.getCurrentGx();
-        int startGy = spatial.getCurrentGy();
-
-        // try nearest frontiers in order until one yields a valid path
-        for (int[] frontier : frontiers) {
-            List<int[]> path = AStarPathfinder.findPath(spatial, startGx, startGy, frontier[0], frontier[1]);
-            if (!path.isEmpty()) {
-                currentPath = path;
-                pathIndex = 0;
-                return;
-            }
-        }
-
-        currentPath = null;
-    }
-
-    private Point homeToward(LocationMemory location, Random rng) {
-        double vx = location.getEstimatedCenterX() - location.getEstX();
-        double vy = location.getEstimatedCenterY() - location.getEstY();
-        double len = Math.max(1e-6, Math.hypot(vx, vy));
-
-        int dx = (int) Math.round((vx / len) * MAX_STEP) + rng.nextInt(3) - 1;
-        int dy = (int) Math.round((vy / len) * MAX_STEP) + rng.nextInt(3) - 1;
         return new Point(dx, dy);
     }
 }

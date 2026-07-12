@@ -29,14 +29,11 @@ public class SpatialGrid {
 
     // <------------------ Insert ---------------------->
     public void insertObstacle(Obstacle o) {
+        removeObstacle(o); // no-op if not present; guarantees no duplicate cell-list entries
         Set<CellKey> cells = getCoveredCells(o.getCollisionBounds());
-
         obstacleCollisionLookup.put(o, cells);
-
         for (CellKey key: cells) {
-            obstacleCollisionCells
-                    .computeIfAbsent(key, k -> new ArrayList<>())
-                    .add(o);
+            obstacleCollisionCells.computeIfAbsent(key, k -> new ArrayList<>()).add(o);
         }
     }
 

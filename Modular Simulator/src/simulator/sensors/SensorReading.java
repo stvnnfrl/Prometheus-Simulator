@@ -3,16 +3,21 @@ package simulator.sensors;
 public class SensorReading {
     int lidarMaxRange;
     float[][] lidarDirections;
+    HitSource[] lidarSources;
     float[] lidarData;
 
     float[] touchData;
 
     float[] soundData;
 
-    public SensorReading(int maxRange, float[][] lidarDirections, float[] lidar, float[] touch, float[] sound) {
+    public SensorReading(int maxRange, float[][] lidarDirections, HitSource[] lidarSources, float[] lidarData,
+                         float[] touch,
+                         float[] sound)
+    {
         this.lidarMaxRange = maxRange;
         this.lidarDirections = lidarDirections;
-        this.lidarData = lidar;
+        this.lidarSources = lidarSources;
+        this. lidarData = lidarData;
 
         this.touchData = touch;
 
@@ -40,8 +45,9 @@ public class SensorReading {
     public int getLidarMaxRange() { return lidarMaxRange; }
     public float[][] getLidarDirections() { return lidarDirections; }
     public float[] getLidarData() { return lidarData; }
+    public HitSource[] getLidarSources() { return lidarSources; }
 
     public float[] getSoundData() { return soundData; }
 
-    public void setTouchData(float[] touchData) { this.touchData = touchData; }
+    public float[] getTouchData() { return touchData; }
 }

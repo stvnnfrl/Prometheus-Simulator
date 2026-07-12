@@ -34,7 +34,6 @@ public class RobotAgent implements Avatar {
 
     private final MemoryManager memoryManager = new MemoryManager();
 
-
     public RobotAgent (int x, int y, int size) {
         this.x = x;
         this.y = y;
@@ -44,12 +43,12 @@ public class RobotAgent implements Avatar {
         this.spriteCarrying = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgentCarrying.png"))).getImage();
 
         // add sensors
-        sensorManager.add(new LiDARSensor(16, 120));
+        sensorManager.add(new LiDARSensor(8, 120));
 
         // add memory
-        memoryManager.add(new LocationMemory());
+        memoryManager.add(new LocationMemory(x + radius, y + radius));
         //memoryManager.add(new HistoryMemory(20));
-        memoryManager.add(new SpatialMemory(40));
+        memoryManager.add(new SpatialMemory(5, radius, x + radius, y + radius));
     }
 
     public int getX()    { return x; }
@@ -122,7 +121,7 @@ public class RobotAgent implements Avatar {
             if (Math.abs(remainingX) + Math.abs(remainingY) > 1000) break;
         }
 
-        // real displacement, post-collision
+        // Real displacement, post-collision
         double actualDx = x - startX;  
         double actualDy = y - startY;
         memoryManager.update(this, lastReading, actualDx, actualDy);
@@ -280,5 +279,12 @@ public class RobotAgent implements Avatar {
         if (t < 0) return -1;
 
         return t;
+    }
+
+
+    // <-------------------- Debugging purposes ----------------------->
+    @Override
+    public SpatialMemory getSpatialMemoryDebugging() {
+        return memoryManager.get(SpatialMemory.class);
     }
 }

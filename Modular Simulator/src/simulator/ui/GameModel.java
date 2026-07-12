@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public class GameModel implements Environment {
     private int canvasWidth, canvasHeight;
     private static final int NUM_AVATARS = 1; // 12 originally
-    private static final int AVATAR_SIZE = 36;
+    private static final int AVATAR_SIZE = 40;
 
     private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;
 
@@ -70,10 +70,6 @@ public class GameModel implements Environment {
         for (int i = 0; i < numberOfCrates; i++) collectibles.add(new Crate(0, 0));
 
         scatterCollectibles(this.canvasWidth, this.canvasHeight, collectibles);
-
-        for (Collectible c : collectibles) {
-            spatialGrid.insertObstacle(c);
-        }
 
         Home h = (Home) obstacles.stream()
             .filter(o -> o instanceof Home)
@@ -186,7 +182,7 @@ public class GameModel implements Environment {
 
     // <-------------------- Canvas update ------------------------->
     public void update(int canvas_width, int canvas_height) {
-        // Update dynamic obstacles first (avatar-safe)
+        // Update obstacles first (avatar-safe)
         for (Obstacle obs : obstacles) {
             obs.update(canvas_width, canvas_height, avatars, obstacles);
             spatialGrid.updateObstacle(obs);
@@ -212,18 +208,20 @@ public class GameModel implements Environment {
     // <----------------------- Avatar methods ---------------------------->
     private void scatterAvatarsToNonOverlapping(int canvas_width, int canvas_height) {
         for (int i = 0; i < NUM_AVATARS; i++) {
-            Avatar a = new RobotAgent(0, 0, AVATAR_SIZE);
             int attempts = 0;
             boolean placed = false;
+
+            int chosenX = 0; int chosenY =0;
 
             while (attempts < 2000) {
                 int x = rng.nextInt(Math.max(1, canvas_width - AVATAR_SIZE));
                 int y = rng.nextInt(Math.max(1, canvas_height - AVATAR_SIZE));
 
-                a.setPosition(x, y);
-                Rectangle r = a.getBounds();
+                Rectangle r = new Rectangle(x, y, AVATAR_SIZE, AVATAR_SIZE);
 
                 if (!overlapsSomething(r)) {
+                    chosenX = x;
+                    chosenY = y;
                     placed = true;
                     break;
                 }
@@ -231,6 +229,7 @@ public class GameModel implements Environment {
             }
 
             if (placed) {
+                Avatar a = new RobotAgent(chosenX, chosenY, AVATAR_SIZE); // This chooses if we add AntAgent or RobotAgent
                 spatialGrid.insertAvatar(a);
                 avatars.add(a);
             }

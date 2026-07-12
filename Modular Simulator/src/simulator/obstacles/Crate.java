@@ -2,7 +2,6 @@ package simulator.obstacles;
 
 import simulator.avatars.Avatar;
 
-import javax.imageio.ImageTranscoder;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Point2D;
@@ -13,7 +12,7 @@ public class Crate implements Collectible {
     private Image sprite;
 
     private double x, y;
-    private final int CRATE_SIZE = 60;
+    private final int CRATE_SIZE = 80;
 
     private double angle = 0;
     private final double mass = 4.0;
@@ -348,7 +347,7 @@ public class Crate implements Collectible {
 
         // move crate center to origin (center becomes (0,0))
         double rel_x = origin_x - x;
-        double rel_y = origin_y- y;
+        double rel_y = origin_y - y;
 
         // rotate origin into crate space
         double new_origin_x = rel_x * cos - rel_y * sin;
