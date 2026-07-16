@@ -354,25 +354,25 @@ public class Crate implements Collectible {
         double new_origin_y = rel_x * sin + rel_y  * cos;
 
         // rotate direction into crate space
-        double new_drection_x = direction_x * cos - direction_y * sin;
+        double new_direction_x = direction_x * cos - direction_y * sin;
         double new_direction_y = direction_x * sin + direction_y * cos;
 
         double half = CRATE_SIZE / 2.0;
 
         // slab method
         double tx1, tx2;
-
-        if (Math.abs(new_drection_x) < 1e-9) {
+        if (Math.abs(new_direction_x) < 1e-9) {
+            if (new_origin_x < -half || new_origin_x > half) return -1;
             tx1 = Double.NEGATIVE_INFINITY;
             tx2 = Double.POSITIVE_INFINITY;
         } else {
-            tx1 = (-half - new_origin_x) / new_drection_x;
-            tx2 = (half - new_origin_x) / new_drection_x;
+            tx1 = (-half - new_origin_x) / new_direction_x;
+            tx2 = (half - new_origin_x) / new_direction_x;
         }
 
         double ty1, ty2;
-
         if (Math.abs(new_direction_y) < 1e-9) {
+            if (new_origin_y < -half || new_origin_y > half) return -1;
             ty1 = Double.NEGATIVE_INFINITY;
             ty2 = Double.POSITIVE_INFINITY;
         } else {

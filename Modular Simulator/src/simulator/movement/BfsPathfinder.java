@@ -11,11 +11,11 @@ import java.util.*;
 public class BfsPathfinder {
     public record Node(int gx, int gy, Node parent) {}
 
-    public static List<Node> findRecoveryPath(SpatialMemory spatial, int startGx, int startGy, int maxRadius, int avatarRadius) {
+    public static List<Node> findRecoveryPath(SpatialMemory spatial, int startGx, int startGy, int maxRadius) {
         double startCx = (startGx + 0.5) * spatial.getCellSize();
         double startCy = (startGy + 0.5) * spatial.getCellSize();
 
-        if (spatial.isSafeToOccupyFootprint(startCx, startCy, avatarRadius)) {
+        if (spatial.isSafeToOccupyFootprint(startCx, startCy)) {
             return Collections.emptyList(); // already safe, no movement needed
         }
 
@@ -37,7 +37,7 @@ public class BfsPathfinder {
             double cx = (current.gx() + 0.5) * spatial.getCellSize();
             double cy = (current.gy() + 0.5) * spatial.getCellSize();
 
-            if (spatial.isSafeToOccupyFootprint(cx, cy, avatarRadius)) {
+            if (spatial.isSafeToOccupyFootprint(cx, cy)) {
                 LinkedList<Node> path = new LinkedList<>();
 
                 for (Node n = current; n != null; n = n.parent()) {

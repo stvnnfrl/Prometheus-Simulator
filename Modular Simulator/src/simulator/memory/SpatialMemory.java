@@ -13,20 +13,43 @@ public class SpatialMemory implements Memory {
     public enum CellState { UNKNOWN, FREE, BLOCKED }
     private final int cellSize;
 
+
+    // Static layer: walls + static obstacles, represented as log-odds confidence per cell:
+    // - Absent key (UNKNOWN) == 0.
+    // - Each ray hit adds HIT_LOGODDS (toward BLOCKED);
+    // - each ray pass-through adds MISS_LOGODDS (toward FREE).
+    // Clamped to [MIN_LOGODDS, MAX_LOGODDS] so a cell doesn't stay in a state permanently.
+    // This is what AStarPathfinder, findFrontiers(), and findTouchTargets() read.
+    private final Map<Long, Double> confidenceGrid = new HashMap<>();
+
+    private static final double HIT_LOGODDS = 2.0;
+    private static final double MISS_LOGODDS = -1.0;
+    private static final double MAX_LOGODDS = 6.0;
+    private static final double MIN_LOGODDS = -6.0;
+    private static final double BLOCKED_THRESHOLD = 2.0;
+    private static final double FREE_THRESHOLD = -1.0;
+
     // Inflation layer: used in addition to the static layer.
     private final int inflationRadiusCells;
-    private final Set<Long> inflatedGrid = new HashSet<>();
-
-    // Static layer: walls + static obstacles.
-    // Once a cell is committed BLOCKED, nothing can downgrade it.
-    // This is what AStarPathfinder, findFrontiers(), and findTouchTargets() read.
-    private final Map<Long, CellState> staticGrid = new HashMap<>();
+    private final Map<Long, Integer> inflatedRefCount = new HashMap<>();
 
     // Dynamic layer: cells another avatar is believed to occupy THIS TICK only.
-    // Cleared and rebuilt from scratch every update() call, so a cell
-    // "unblocks" the instant an avatar isn't sensed there anymore.
+    // Cleared and rebuilt from scratch every update() call
     private final Set<Long> dynamicGrid = new HashSet<>();
 
+
+    // A set of all frontier cells. Updated in O(1) at each actual state transition (see
+    // refreshFrontierStatusAround), so findFrontiers() no longer rescans a
+    // searchRadius^2 window from scratch every call, which is, obviously, O(searchRadius^2).
+    private final Set<Long> frontierCells = new HashSet<>();
+
+
+    // Cache of "a full pathfinding search already failed to reach this goal, and the map hasn't changed since."
+    // Event-driven: the moment beliefMapVersion increments (done by any state changes anywhere),
+    // every existing entry implicitly goes stale, since its stored version no longer matches current.
+    // See isKnownUnreachable / markGoalUnreachable.
+    private long beliefMapVersion = 0;
+    private final Map<Long, Long> unreachableGoalVersions = new HashMap<>();
 
     public SpatialMemory(int cellSize, int avatarRadius, double spawnCenterX, double spawnCenterY) {
         this.cellSize = cellSize;
@@ -127,33 +150,71 @@ public class SpatialMemory implements Memory {
         }
     }
 
+
+    // <------------------------------- Grid state methods ---------------------------------->
     /**
-     * A cell can only be FREE if it was UNKNONW. Nothing can downgrade a BLOCKED cell to a FREE.
-     * This guard is what makes the static layer consistent.
+     * Applies one piece of evidence to a cell's log-odds confidence, clamps it,
+     * and propagates the side effects that used to live directly in markStaticFree/markStaticBlocked:
+     * bumping beliefMapVersion, adjusting the inflation halo, and refreshing frontier status. Evidence
+     * that doesn't cross a threshold still accumulates, but is otherwise a no-op.
+     * No wasted inflation/frontier work for a non-event.
      */
-    private void markStaticFree(int gx, int gy) {
+    private void applyEvidence(int gx, int gy, double delta) {
         long k = cellKey(gx, gy);
-        if (staticGrid.get(k) == CellState.BLOCKED) return;
-        staticGrid.put(k, CellState.FREE);
+        CellState before = getStaticState(gx, gy);
+
+        double updated = confidenceGrid.getOrDefault(k, 0.0) + delta;
+        updated = Math.max(MIN_LOGODDS, Math.min(MAX_LOGODDS, updated));
+        confidenceGrid.put(k, updated);
+
+        CellState after = getStaticState(gx, gy);
+        if (after == before) return;
+
+        beliefMapVersion++;
+        if (before == CellState.BLOCKED) {
+            adjustInflation(gx, gy, -1);
+        } else if (after == CellState.BLOCKED) {
+            adjustInflation(gx, gy, 1);
+        }
+
+        refreshFrontierStatusAround(gx, gy);
+    }
+
+
+
+    private void markStaticFree(int gx, int gy) {
+        applyEvidence(gx, gy, MISS_LOGODDS);
     }
 
     private void markStaticBlocked(int gx, int gy) {
-        long k = cellKey(gx, gy);
-        if (staticGrid.get(k) == CellState.BLOCKED) return;
-        staticGrid.put(k, CellState.BLOCKED);
+        applyEvidence(gx, gy, HIT_LOGODDS);
+    }
 
-        // Inflate around
+    private void adjustInflation(int sourceGx, int sourceGy, int delta) {
         for (int dx = -inflationRadiusCells; dx <= inflationRadiusCells; dx++) {
             for (int dy = -inflationRadiusCells; dy <= inflationRadiusCells; dy++) {
                 if (Math.hypot(dx, dy) > inflationRadiusCells) continue;
-                inflatedGrid.add(cellKey(gx + dx, gy + dy));
+
+                long k = cellKey(sourceGx + dx, sourceGy + dy);
+                int count = inflatedRefCount.getOrDefault(k, 0) + delta;
+                if (count <= 0) {
+                    inflatedRefCount.remove(k);
+                } else {
+                    inflatedRefCount.put(k, count);
+                }
             }
         }
+    }
 
+    private boolean isInflated(int gx, int gy) {
+        return inflatedRefCount.containsKey(cellKey(gx, gy));
     }
 
     public CellState getStaticState(int gx, int gy) {
-        return staticGrid.getOrDefault(cellKey(gx, gy), CellState.UNKNOWN);
+        double logOdds = confidenceGrid.getOrDefault(cellKey(gx, gy), 0.0);
+        if (logOdds >= BLOCKED_THRESHOLD) return CellState.BLOCKED;
+        if (logOdds <= FREE_THRESHOLD) return CellState.FREE;
+        return CellState.UNKNOWN;
     }
 
     public boolean isHardBlocked(int gx, int gy) {
@@ -166,8 +227,7 @@ public class SpatialMemory implements Memory {
      * Used by A* and findFrontiers
      */
     public boolean isSafeForPlanning(int gx, int gy) {
-        long k = cellKey(gx, gy);
-        return getStaticState(gx, gy) == CellState.FREE && !inflatedGrid.contains(k);
+        return getStaticState(gx, gy) == CellState.FREE && !isInflated(gx, gy);
     }
 
     /**
@@ -183,11 +243,11 @@ public class SpatialMemory implements Memory {
      * Square footprint safety check, same shape as markFootprint().
      * True only if every cell the avatar's body would occupy at (cx, cy) is safe.
      */
-    public boolean isSafeToOccupyFootprint(double cx, double cy, double radius) {
-        int left = toGridX(cx - radius);
-        int right = toGridX(cx + radius);
-        int top = toGridY(cy - radius);
-        int bottom = toGridY(cy + radius);
+    public boolean isSafeToOccupyFootprint(double cx, double cy) {
+        int left = toGridX(cx - avatarRadius);
+        int right = toGridX(cx + avatarRadius);
+        int top = toGridY(cy - avatarRadius);
+        int bottom = toGridY(cy + avatarRadius);
 
         for (int gx = left; gx <= right; gx++) {
             for (int gy = top; gy <= bottom; gy++) {
@@ -205,6 +265,7 @@ public class SpatialMemory implements Memory {
         return !isHardBlocked(gx, gy) && !dynamicGrid.contains(cellKey(gx, gy));
     }
 
+
     // <---------------------- Frontier methods ---------------------------->
     /**
      * A frontier cell is any FREE cell adjacent to at least one UNKNOWN cell.
@@ -216,16 +277,14 @@ public class SpatialMemory implements Memory {
 
         List<int[]> frontiers = new ArrayList<>();
 
-        for (int dx = -searchRadiusCells; dx <= searchRadiusCells; dx++) {
-            for (int dy = -searchRadiusCells; dy <= searchRadiusCells; dy++) {
-                int gx = originGx + dx;
-                int gy = originGy + dy;
+        for (long k : frontierCells) {
+            int gx = (int) (k >> 32);
+            int gy = (int) k;
 
-                if (getStaticState(gx, gy) != CellState.FREE) continue;
-                if (hasUnknownNeighbor(gx, gy)) {
-                    frontiers.add(new int[]{gx, gy});
-                }
-            }
+            if (Math.abs(gx - originGx) > searchRadiusCells) continue;
+            if (Math.abs(gy - originGy) > searchRadiusCells) continue;
+
+            frontiers.add(new int[]{gx, gy});
         }
 
         frontiers.sort(Comparator.comparingInt(c ->
@@ -233,6 +292,27 @@ public class SpatialMemory implements Memory {
         ));
 
         return frontiers;
+    }
+
+    /**
+     * True if this goal should not even be attempted right now:
+     * 1. It is locally unsafe right now
+     * 2. A previous A* search already proved it unreachable and the perceived map hasn't changed since then.
+     *
+     * Event-driven: the cached unreachable entries become stale when beliefMapVersion gets incremented.
+     */
+    public boolean isKnownUnreachable(int gx, int gy) {
+        if (!isSafeForPlanning(gx, gy)) return true;
+
+        Long attemptedAtVersion = unreachableGoalVersions.get(cellKey(gx, gy));
+        return attemptedAtVersion != null && attemptedAtVersion == beliefMapVersion;
+    }
+
+    /**
+     * Record that a full A* failed to reach this goal given everything currently known.
+     */
+    public void markGoalUnreachable(int gx, int gy) {
+        unreachableGoalVersions.put(cellKey(gx, gy), beliefMapVersion);
     }
 
     private boolean hasUnknownNeighbor(int gx, int gy) {
@@ -243,12 +323,34 @@ public class SpatialMemory implements Memory {
         return false;
     }
 
+    private void refreshFrontierStatus(int gx, int gy) {
+        long k = cellKey(gx, gy);
+        boolean isFrontier = getStaticState(gx, gy) == CellState.FREE && hasUnknownNeighbor(gx, gy);
 
-    // <------------------------- Grid methods ------------------------------->
-    public static long cellKey(int gx, int gy) {
-        return (((long) gx) << 32) ^ (gy & 0xffffffffL);
+        if (isFrontier) {
+            frontierCells.add(k);
+        } else {
+            frontierCells.remove(k);
+        }
     }
 
+
+    private static final int[][] NEIGHBOR_OFFSETS = {{1,0},{-1,0},{0,1},{0,-1}};
+
+    /**
+     * Call on any cell whose state just actually changed. Checking neighbors too is because when one cell
+     * changes from UNKNOWN -> KNOWN, it can make its adjacent free cells lose their frontier status.
+     */
+    private void refreshFrontierStatusAround(int gx, int gy) {
+        refreshFrontierStatus(gx, gy);
+        for (int[] d : NEIGHBOR_OFFSETS) {
+            refreshFrontierStatus(gx + d[0], gy + d[1]);
+        }
+    }
+
+
+    // <------------------------- Conversion methods ------------------------------->
+    public static long cellKey(int gx, int gy) { return (((long) gx) << 32) ^ (gy & 0xffffffffL); }
     public int toGridX(double x) { return (int) Math.floor(x / cellSize); }
     public int toGridY(double y) { return (int) Math.floor(y / cellSize); }
 
@@ -289,9 +391,6 @@ public class SpatialMemory implements Memory {
 
     // <------------------------- Getters ---------------------------->
     public int getCellSize() { return cellSize; }
-    public int getInflationRadiusCells() { return inflationRadiusCells; }
-
-    public int getAvatarRadius() { return avatarRadius; }
 
     public double getEstimatedX() { return estimatedX; }
     public double getEstimatedY() { return estimatedY; }
@@ -308,12 +407,15 @@ public class SpatialMemory implements Memory {
     public record CellEntry(int gx, int gy, CellState state) {}
 
     public List<CellEntry> getKnownCells() {
-        List<CellEntry> out = new ArrayList<>(staticGrid.size());
-        for (Map.Entry<Long, CellState> e : staticGrid.entrySet()) {
-            long k = e.getKey();
+        List<CellEntry> out = new ArrayList<>();
+        for (long k : confidenceGrid.keySet()) {
             int gx = (int) (k >> 32);
             int gy = (int) k;
-            out.add(new CellEntry(gx, gy, e.getValue()));
+
+            CellState state = getStaticState(gx, gy);
+            if (state == CellState.UNKNOWN) continue;
+
+            out.add(new CellEntry(gx, gy, state));
         }
 
         return out;
@@ -334,8 +436,8 @@ public class SpatialMemory implements Memory {
     }
 
     public List<int[]> getInflatedCells() {
-        List<int[]> out = new ArrayList<>(inflatedGrid.size());
-        for (long k : inflatedGrid) {
+        List<int[]> out = new ArrayList<>(inflatedRefCount.size());
+        for (long k : inflatedRefCount.keySet()) {
             int gx = (int) (k >> 32);
             int gy = (int) k;
             out.add(new int[]{gx, gy});

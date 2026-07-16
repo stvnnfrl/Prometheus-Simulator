@@ -9,6 +9,9 @@ import java.util.*;
 
 
 public class SeekCenterStrategy implements MovementStrategy {
+    private static final double MIN_EXPLORED_WIDTH = 700.0;
+    private static final double MIN_EXPLORED_HEIGHT = 500.0;
+
     private static final double MAX_STEP = 5.0;
     private static final int SEARCH_RADIUS_CELLS = 25;
     private static final int RECOVERY_SEARCH_RADIUS_CELLS = 15;
@@ -24,36 +27,42 @@ public class SeekCenterStrategy implements MovementStrategy {
     private List<BfsPathfinder.Node> recoveryPath = null;
     private int recoveryIndex = 0;
 
-    private Long lastFailedGoalKey = null;
+    // Solve oscillations:
+    // - No same goal twice
+    // - No goals that are provably unreachable
+    private Long lastFailedGoal = null;
+
 
     @Override
     public Point computeDelta(Avatar self, SensorReading reading, MemoryManager memory, Random rng) {
-
         LocationMemory location = memory.get(LocationMemory.class);
         SpatialMemory spatial = memory.get(SpatialMemory.class);
         if (location == null || spatial == null) return new Point(0, 0);
+
+        boolean exploring = location.getExploredWidth() < MIN_EXPLORED_WIDTH
+            || location.getExploredHeight() < MIN_EXPLORED_HEIGHT;
+
+        if (!exploring) {
+            return homeTowardCenter(location, rng);
+        }
 
         //  Mode selection runs before anything else, once per tick
         int curGx = spatial.getCurrentGx();
         int curGy = spatial.getCurrentGy();
 
-        double radius = self.getRadius();
         double cx = spatial.getEstimatedX();
         double cy = spatial.getEstimatedY();
 
-        boolean currentlyUnsafe = !spatial.isSafeToOccupyFootprint(cx, cy, radius);
-
+        boolean currentlyUnsafe = !spatial.isSafeToOccupyFootprint(cx, cy);
 
         boolean wasInRecovery = inRecoveryMode;
         inRecoveryMode = currentlyUnsafe;
 
         // Recovery cycle just ended (was unsafe last tick, and safe now).
-        // Blacklist the goal that was active and force a fresh replan so the avatar doesn't immediately
-        // walk right back toward the same frontier.
+        // Force a fresh replan so the avatar doesn't immediately walk right back into the same spot.
+        // See tryFrontiers for the only place a goal is actually proven permanently unreachable.
         if (wasInRecovery && !inRecoveryMode){
-            if (currentGoal != null) {
-                lastFailedGoalKey = SpatialMemory.cellKey(currentGoal[0], currentGoal[1]);
-            }
+            if (currentGoal != null) lastFailedGoal = SpatialMemory.cellKey(currentGoal[0], currentGoal[1]);
 
             currentGoal = null;
             currentPath = null;
@@ -73,18 +82,17 @@ public class SeekCenterStrategy implements MovementStrategy {
     // <--------------------------- Recovery mode method ------------------------------>
     private Point computeRecoveryDelta(SpatialMemory spatial, int curGx, int curGy, Random rng) {
         if (recoveryPath == null || recoveryPath.isEmpty() || recoveryIndex >= recoveryPath.size()) {
-            recoveryPath = BfsPathfinder.findRecoveryPath(spatial, curGx, curGy, RECOVERY_SEARCH_RADIUS_CELLS, spatial.getAvatarRadius());
+            recoveryPath = BfsPathfinder.findRecoveryPath(spatial, curGx, curGy, RECOVERY_SEARCH_RADIUS_CELLS);
             recoveryIndex = 0;
         }
 
         if (recoveryPath.isEmpty()) {
-            if (spatial.isSafeToOccupyFootprint(spatial.getEstimatedX(), spatial.getEstimatedY(), spatial.getAvatarRadius())) {
+            if (spatial.isSafeToOccupyFootprint(spatial.getEstimatedX(), spatial.getEstimatedY())) {
                 return new Point(0, 0);
             }
             // Genuinely boxed in within the search radius
             return new Point(rng.nextInt(9) - 4, rng.nextInt(9) - 4);
         }
-
 
         BfsPathfinder.Node target = recoveryPath.get(recoveryIndex);
 
@@ -100,7 +108,7 @@ public class SeekCenterStrategy implements MovementStrategy {
         }
 
 
-        return seekCell(spatial, target.gx(), target.gy(), true);
+        return seekCell(spatial, target.gx(), target.gy());
     }
 
 
@@ -111,16 +119,12 @@ public class SeekCenterStrategy implements MovementStrategy {
             currentGoal = null;
             currentPath = null;
             currentPathIndex = 0;
-            System.out.println("GOAL REACHED!"); // <------------------------------------------------------------------------------ test
+            //System.out.println("GOAL REACHED!"); // <------------------------------------------------------------------------------ test
         }
 
         // Current navigation plan is invalid or finished
         if (currentGoal == null || currentPath == null || currentPath.isEmpty() || currentPathIndex >= currentPath.size()) {
-            System.out.println("I'm replanning!"); // <---------------------------------------------------------------------------- test
-            long __start = System.nanoTime();
             replan(spatial, curGx, curGy);
-            System.out.printf("REPLAN-TIME: %.2fms%n", (System.nanoTime()-__start)/1_000_000.0);
-
 
             // Still no path after replanning
             if (currentGoal == null || currentPath == null || currentPath.isEmpty() || currentPathIndex >= currentPath.size()) {
@@ -141,7 +145,7 @@ public class SeekCenterStrategy implements MovementStrategy {
             target = currentPath.get(currentPathIndex);
         }
 
-        return seekCell(spatial, target.gx(), target.gy(), false);
+        return seekCell(spatial, target.gx(), target.gy());
     }
 
 
@@ -160,9 +164,15 @@ public class SeekCenterStrategy implements MovementStrategy {
                 currentPathIndex = 0;
                 return;
             }
+
+            // Re-route failed even though the goal looked fine a moment ago — record it
+            // so the very next replan doesn't immediately re-pay for the same failed search.
+            spatial.markGoalUnreachable(currentGoal[0], currentGoal[1]);
         }
 
+        long __t1 = System.nanoTime(); // <--------------------------------------------------------------------------------- test
         List<int[]> frontiers = spatial.findFrontiers(SEARCH_RADIUS_CELLS);
+        System.out.printf("findFrontiers: %.2fms, found=%d%n", (System.nanoTime()-__t1)/1_000_000.0, frontiers.size());
 
         if (tryFrontiers(spatial, curGx, curGy, frontiers)) return;
 
@@ -173,8 +183,15 @@ public class SeekCenterStrategy implements MovementStrategy {
 
     private boolean tryFrontiers(SpatialMemory spatial, int curGx, int curGy, List<int[]> frontiers) {
         for (int[] frontier : frontiers) {
-            // Skip the frontier that most recentrly triggered recovery
-            if (lastFailedGoalKey != null && SpatialMemory.cellKey(frontier[0], frontier[1]) == lastFailedGoalKey) {
+            long key = SpatialMemory.cellKey(frontier[0], frontier[1]);
+
+            // Skip the frontier that most recently triggered recovery
+            if (lastFailedGoal != null && lastFailedGoal == key) {
+                continue;
+            }
+
+            // Skip anything SpatialMemory already knows is unreachable right now
+            if (spatial.isKnownUnreachable(frontier[0], frontier[1])) {
                 continue;
             }
 
@@ -184,7 +201,7 @@ public class SeekCenterStrategy implements MovementStrategy {
                 currentGoal = frontier;
                 currentPath = path;
                 currentPathIndex = 0;
-                lastFailedGoalKey = null;
+                lastFailedGoal = null;
                 return true;
             }
         }
@@ -194,7 +211,7 @@ public class SeekCenterStrategy implements MovementStrategy {
 
 
     // <--------------------------- Shared helper -------------------------------->
-    private Point seekCell(SpatialMemory spatial, int targetGx, int targetGy, boolean recovering) {
+    private Point seekCell(SpatialMemory spatial, int targetGx, int targetGy) {
         int targetWorldX = targetGx * spatial.getCellSize() + spatial.getCellSize() / 2;
         int targetWorldY = targetGy * spatial.getCellSize() + spatial.getCellSize() / 2;
 
@@ -210,6 +227,18 @@ public class SeekCenterStrategy implements MovementStrategy {
         int dx = (int) Math.round((vx / len) * step);
         int dy = (int) Math.round((vy / len) * step);
 
+        return new Point(dx, dy);
+    }
+
+
+    // <--------------------------- Center found -------------------------------->
+    private Point homeTowardCenter(LocationMemory location, Random rng) {
+        double vx = location.getEstimatedCenterX() - location.getEstimatedX();
+        double vy = location.getEstimatedCenterY() - location.getEstimatedY();
+        double len = Math.max(1e-6, Math.hypot(vx, vy));
+
+        int dx = (int) Math.round((vx / len) * MAX_STEP) + rng.nextInt(3) - 1;
+        int dy = (int) Math.round((vy / len) * MAX_STEP) + rng.nextInt(3) - 1;
         return new Point(dx, dy);
     }
 }

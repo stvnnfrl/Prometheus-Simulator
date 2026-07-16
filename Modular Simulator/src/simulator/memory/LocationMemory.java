@@ -4,13 +4,18 @@ import simulator.avatars.Avatar;
 import simulator.sensors.SensorReading;
 
 public class LocationMemory implements Memory {
-    private double estimated_x, estimated_y; // (0,0) is the center of the robot
-    private double min_x = 0, max_x = 0;
-    private double min_y = 0, max_y = 0;
+    private double estimatedX, estimatedY; // (0,0) is the center of the robot
+    private double min_x, max_x;
+    private double min_y, max_y;
 
     public LocationMemory(int spawnCenterX, int spawnCenterY) {
-        this.estimated_x = spawnCenterX;
-        this.estimated_y = spawnCenterY;
+        this.estimatedX = spawnCenterX;
+        this.estimatedY = spawnCenterY;
+
+        this.min_x = spawnCenterX;
+        this.max_x = spawnCenterX;
+        this.min_y = spawnCenterY;
+        this.max_y = spawnCenterY;
     }
 
     @Override
@@ -20,19 +25,19 @@ public class LocationMemory implements Memory {
 
     @Override
     public void update(Avatar self, SensorReading reading, double actualDx, double actualDy) {
-        estimated_x += actualDx;
-        estimated_y += actualDy;
+        estimatedX += actualDx;
+        estimatedY += actualDy;
 
-        min_x = Math.min(min_x, estimated_x);
-        max_x = Math.max(estimated_x, max_x);
+        min_x = Math.min(min_x, estimatedX);
+        max_x = Math.max(estimatedX, max_x);
 
-        min_y = Math.min(min_y, estimated_y);
-        max_y = Math.max(estimated_y, max_y);
+        min_y = Math.min(min_y, estimatedY);
+        max_y = Math.max(estimatedY, max_y);
     }
 
 
-    public double getEstimatedX() { return estimated_x; }
-    public double getEstimatedY() { return estimated_y; }
+    public double getEstimatedX() { return estimatedX; }
+    public double getEstimatedY() { return estimatedY; }
     public double getEstimatedCenterX() { return (min_x + max_x) / 2.0; }
     public double getEstimatedCenterY() { return (min_y + max_y) / 2.0; }
 
