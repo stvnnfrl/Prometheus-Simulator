@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 public class GameModel implements Environment {
     private int canvasWidth, canvasHeight;
-    private static final int NUM_AVATARS = 1; // 12 originally
+    private static final int NUM_AVATARS = 2; // 12 originally
     private static final int AVATAR_SIZE = 40;
 
     private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;

@@ -13,6 +13,15 @@ public class SpatialMemory implements Memory {
     public enum CellState { UNKNOWN, FREE, BLOCKED }
     private final int cellSize;
 
+    private static final double HIT_LOGODDS = 2.0;
+    private static final double MISS_LOGODDS = -1.0;
+    private static final double MAX_LOGODDS = 6.0;
+    private static final double MIN_LOGODDS = -6.0;
+
+    private static final double BLOCKED_ENTER_THRESHOLD = 4.0;
+    private static final double BLOCKED_EXIT_THRESHOLD = 1.0;
+    private static final double FREE_ENTER_THRESHOLD = -1.0;
+    private static final double FREE_EXIT_THRESHOLD = 2.0;
 
     // Static layer: walls + static obstacles, represented as log-odds confidence per cell:
     // - Absent key (UNKNOWN) == 0.
@@ -22,12 +31,9 @@ public class SpatialMemory implements Memory {
     // This is what AStarPathfinder, findFrontiers(), and findTouchTargets() read.
     private final Map<Long, Double> confidenceGrid = new HashMap<>();
 
-    private static final double HIT_LOGODDS = 2.0;
-    private static final double MISS_LOGODDS = -1.0;
-    private static final double MAX_LOGODDS = 6.0;
-    private static final double MIN_LOGODDS = -6.0;
-    private static final double BLOCKED_THRESHOLD = 2.0;
-    private static final double FREE_THRESHOLD = -1.0;
+    // Hysteretic discrete state per cell, memoized. Absent key means UNKNOWN.
+    // Needed because hysteresis requires remembering the current state.
+    private final Map<Long, CellState> discreteState = new HashMap<>();
 
     // Inflation layer: used in addition to the static layer.
     private final int inflationRadiusCells;
@@ -37,6 +43,10 @@ public class SpatialMemory implements Memory {
     // Cleared and rebuilt from scratch every update() call
     private final Set<Long> dynamicGrid = new HashSet<>();
 
+    // TEMP debug: tracks which cells got HIT vs MISS evidence within the current tick,
+    // to detect same-tick contradictory ray evidence (adjacent rays disagreeing about one cell).
+    private final Map<Long, Boolean> tickGotHit = new HashMap<>(); // <-------------------------------------------------- TEST
+    private final Map<Long, Boolean> tickGotMiss = new HashMap<>();
 
     // A set of all frontier cells. Updated in O(1) at each actual state transition (see
     // refreshFrontierStatusAround), so findFrontiers() no longer rescans a
@@ -74,6 +84,8 @@ public class SpatialMemory implements Memory {
 
         // Rebuilt every tick
         dynamicGrid.clear();
+        tickGotHit.clear();  // <--------------------------------------------------------------------------------------------- TEMP
+        tickGotMiss.clear(); // <--------------------------------------------------------------------------------------------- TEMP
 
         markFootprint(cx, cy, avatarRadius);
 
@@ -98,6 +110,16 @@ public class SpatialMemory implements Memory {
 
             markRaycast(cx, cy, endX, endY, source);
         }
+
+        // <-------------------------------------------------------------------------------------------------------------- TEMP
+        // Report any cell that got contradictory evidence within this single tick
+        for (Long k : tickGotHit.keySet()) {
+            if (tickGotMiss.containsKey(k)) {
+                int gx = (int) (k >> 32);
+                int gy = (int) (long) k;
+                System.out.printf("SAME_TICK_CONFLICT gx=%d gy=%d (both HIT and MISS this tick)%n", gx, gy);
+            }
+        }
     }
 
     private void markFootprint(double cx, double cy, double radius) {
@@ -108,6 +130,7 @@ public class SpatialMemory implements Memory {
 
         for (int gx = left; gx <= right; gx++) {
             for (int gy = top; gy <= bottom; gy++) {
+                if (gx == 71 && gy == 28) System.out.println("SOURCE=FOOTPRINT gx=71 gy=28"); // <------------------------- TEMP
                 markStaticFree(gx, gy);
             }
         }
@@ -133,6 +156,7 @@ public class SpatialMemory implements Memory {
                 break;
             }
 
+            if (gx0 == 71 && gy0 == 28) System.out.println("SOURCE=PASSTHROUGH gx=71 gy=28"); //<---------------------------- TEMP
             markStaticFree(gx0, gy0);
 
             int doubleErr = 2 * err;
@@ -143,6 +167,7 @@ public class SpatialMemory implements Memory {
 
 
     private void markEndpoint(int gx, int gy, HitSource source) {
+        if (gx == 71 && gy == 28) System.out.println("SOURCE=ENDPOINT gx=71 gy=28 hitSource=" + source); // <-------------- TEMP
         switch (source) {
             case AVATAR -> dynamicGrid.add(cellKey(gx, gy));
             case WALL, OBSTACLE -> markStaticBlocked(gx, gy);
@@ -161,14 +186,21 @@ public class SpatialMemory implements Memory {
      */
     private void applyEvidence(int gx, int gy, double delta) {
         long k = cellKey(gx, gy);
+        if (delta > 0) tickGotHit.put(k, true);   // <-------------------------------------------------------------------- TEMP
+        if (delta < 0) tickGotMiss.put(k, true);  // <-------------------------------------------------------------------- TEMP
         CellState before = getStaticState(gx, gy);
 
         double updated = confidenceGrid.getOrDefault(k, 0.0) + delta;
         updated = Math.max(MIN_LOGODDS, Math.min(MAX_LOGODDS, updated));
         confidenceGrid.put(k, updated);
 
-        CellState after = getStaticState(gx, gy);
+        CellState after = computeHystereticState(before, updated);
         if (after == before) return;
+
+        discreteState.put(k, after);
+
+        System.out.printf("TRANSITION gx=%d gy=%d %s -> %s (delta=%+.1f, logodds=%.2f) v=%d%n",
+            gx, gy, before, after, delta, updated, beliefMapVersion + 1); // <-------------------------------------------- TEMP
 
         beliefMapVersion++;
         if (before == CellState.BLOCKED) {
@@ -191,10 +223,11 @@ public class SpatialMemory implements Memory {
     }
 
     private void adjustInflation(int sourceGx, int sourceGy, int delta) {
+        System.out.printf("INFLATION_SOURCE gx=%d gy=%d delta=%+d radiusCells=%d%n",
+            sourceGx, sourceGy, delta, inflationRadiusCells); // <---------------------------------------------------------- TEMP
+
         for (int dx = -inflationRadiusCells; dx <= inflationRadiusCells; dx++) {
             for (int dy = -inflationRadiusCells; dy <= inflationRadiusCells; dy++) {
-                if (Math.hypot(dx, dy) > inflationRadiusCells) continue;
-
                 long k = cellKey(sourceGx + dx, sourceGy + dy);
                 int count = inflatedRefCount.getOrDefault(k, 0) + delta;
                 if (count <= 0) {
@@ -211,10 +244,23 @@ public class SpatialMemory implements Memory {
     }
 
     public CellState getStaticState(int gx, int gy) {
-        double logOdds = confidenceGrid.getOrDefault(cellKey(gx, gy), 0.0);
-        if (logOdds >= BLOCKED_THRESHOLD) return CellState.BLOCKED;
-        if (logOdds <= FREE_THRESHOLD) return CellState.FREE;
-        return CellState.UNKNOWN;
+        return discreteState.getOrDefault(cellKey(gx, gy), CellState.UNKNOWN);
+    }
+
+    private CellState computeHystereticState(CellState current, double logOdds) {
+        switch (current) {
+            case BLOCKED:
+                if (logOdds > BLOCKED_EXIT_THRESHOLD) return CellState.BLOCKED;
+                return (logOdds <= FREE_ENTER_THRESHOLD) ? CellState.FREE : CellState.UNKNOWN;
+            case FREE:
+                if (logOdds < FREE_EXIT_THRESHOLD) return CellState.FREE;
+                return (logOdds >= FREE_ENTER_THRESHOLD) ? CellState.BLOCKED : CellState.UNKNOWN;
+            case UNKNOWN:
+            default:
+                if (logOdds >= BLOCKED_ENTER_THRESHOLD) return CellState.BLOCKED;
+                if (logOdds <= FREE_ENTER_THRESHOLD) return CellState.FREE;
+                return CellState.UNKNOWN;
+        }
     }
 
     public boolean isHardBlocked(int gx, int gy) {
@@ -251,7 +297,12 @@ public class SpatialMemory implements Memory {
 
         for (int gx = left; gx <= right; gx++) {
             for (int gy = top; gy <= bottom; gy++) {
-                if (!isSafeToOccupy(gx, gy)) return false;
+                if (isHardBlocked(gx, gy) || dynamicGrid.contains(cellKey(gx, gy))) {
+                    System.out.printf("FOOTPRINT_FAIL cx=%.1f cy=%.1f window=[%d..%d,%d..%d] failedCell=(%d,%d) state=%s dynamic=%b%n",
+                        cx, cy, left, right, top, bottom, gx, gy,
+                        getStaticState(gx, gy), dynamicGrid.contains(cellKey(gx, gy))); // TEMP
+                    return false;
+                }
             }
         }
         return true;
@@ -444,5 +495,21 @@ public class SpatialMemory implements Memory {
         }
 
         return out;
+    }
+
+
+    // <------------------------- Debugging --------------------------->
+    public void debugPrintInflationAround(int gx, int gy, int radius) {
+        StringBuilder sb = new StringBuilder();
+        for (int y = gy - radius; y <= gy + radius; y++) {
+            for (int x = gx - radius; x <= gx + radius; x++) {
+                if (isHardBlocked(x, y)) sb.append('#');
+                else if (isInflated(x, y)) sb.append('o');
+                else if (getStaticState(x, y) == CellState.FREE) sb.append('.');
+                else sb.append('?');
+            }
+            sb.append('\n');
+        }
+        System.out.println("MAP_AROUND (" + gx + "," + gy + ") inflationRadiusCells=" + inflationRadiusCells + " avatarRadius=" + avatarRadius + " cellSize=" + cellSize + "\n" + sb);
     }
 }

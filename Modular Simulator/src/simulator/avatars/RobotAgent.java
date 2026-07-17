@@ -34,6 +34,9 @@ public class RobotAgent implements Avatar {
 
     private final MemoryManager memoryManager = new MemoryManager();
 
+    private final int debugId = System.identityHashCode(this); // <-------------------------------------------------------- TEMP
+    private static int STEP_CALL_COUNT = 0;  // <---------------------------------------------------------------------------- TEMP
+
     public RobotAgent (int x, int y, int size) {
         this.x = x;
         this.y = y;
@@ -62,6 +65,10 @@ public class RobotAgent implements Avatar {
 
     public void step(Environment env, Random rng) {
         if (strategy == null) return;
+
+        STEP_CALL_COUNT++; // <------------------------------------------------------------------------------------------------ TEMP
+        System.out.println("RobotAgent.step CALL #" + STEP_CALL_COUNT);
+        System.out.printf("SELF id=%d x=%d y=%d cx=%d cy=%d%n", debugId, x, y, x + radius, y + radius); // TEMP
 
         int cx = x + radius;
         int cy = y + radius;
