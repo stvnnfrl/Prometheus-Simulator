@@ -46,7 +46,7 @@ public class RobotAgent implements Avatar {
         this.spriteCarrying = new ImageIcon(Objects.requireNonNull(getClass().getResource("/RobotAgentCarrying.png"))).getImage();
 
         // add sensors
-        sensorManager.add(new LiDARSensor(8, 120));
+        sensorManager.add(new LiDAR(8, 120));
 
         // add memory
         memoryManager.add(new LocationMemory(x + radius, y + radius));

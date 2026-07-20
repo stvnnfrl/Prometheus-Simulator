@@ -56,8 +56,7 @@ public class AntAgent implements Avatar {
         this.spriteCarrying = new ImageIcon(Objects.requireNonNull(getClass().getResource("/AntAgentCarrying.png"))).getImage();
 
         // add sensors
-        // The ant should have eyes so for now I'll disable this here
-        // sensorManager.add(new LiDARSensor(8, 120));
+        sensorManager.add(new Eyes(8, 75, 45));
 
         // add memory
         memoryManager.add(new LocationMemory(x + radius, y + radius));

@@ -15,6 +15,8 @@ public class SpatialMemory implements Memory {
 
     private static final double HIT_LOGODDS = 2.0;
     private static final double MISS_LOGODDS = -1.0;
+    private static final double UNCERTAIN_LOGODDS = 0.75;
+
     private static final double MAX_LOGODDS = 6.0;
     private static final double MIN_LOGODDS = -6.0;
 
@@ -83,20 +85,16 @@ public class SpatialMemory implements Memory {
 
         markFootprint(cx, cy, avatarRadius);
 
-        float[][] directions = reading.getLidarDirections();
-        float[] raysOutput = reading.getLidarData();
-        HitSource[] sources = reading.getLidarSources();
+        float[][] directions = reading.getRayDirections();
+        float[] raysOutput = reading.getRayData();
+        HitSource[] sources = reading.getRaySources();
         if (directions == null || raysOutput == null) return;
-
-        int lidarRange = reading.getLidarMaxRange();
 
         for (int i = 0; i < directions.length; i++) {
             float distance = raysOutput[i];
-            // If a reading somehow arrives without source tags, treat any hit as static
-            // rather than letting it slide into the dynamic layer.
             HitSource source = (sources != null && i < sources.length && sources[i] != null)
                 ? sources[i]
-                : (distance < lidarRange ? HitSource.OBSTACLE : HitSource.NONE);
+                : HitSource.UNCERTAIN;
 
 
             double endX = cx + directions[i][0] * distance;
@@ -153,6 +151,7 @@ public class SpatialMemory implements Memory {
             case AVATAR -> dynamicGrid.add(cellKey(gx, gy));
             case WALL, OBSTACLE -> markConfidenceBlocked(gx, gy);
             case NONE -> markConfidenceFree(gx, gy);
+            case UNCERTAIN -> applyEvidence(gx, gy, UNCERTAIN_LOGODDS);
         }
     }
 

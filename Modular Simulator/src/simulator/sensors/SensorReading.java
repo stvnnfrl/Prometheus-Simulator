@@ -1,53 +1,48 @@
 package simulator.sensors;
 
 public class SensorReading {
-    int lidarMaxRange;
-    float[][] lidarDirections;
-    HitSource[] lidarSources;
-    float[] lidarData;
+    int rayMaxRange;
+    float[][] rayDirections;
+    HitSource[] raySources;
+    float[] rayData;
 
     float[] touchData;
-
     float[] soundData;
 
-    public SensorReading(int maxRange, float[][] lidarDirections, HitSource[] lidarSources, float[] lidarData,
+    public SensorReading(int maxRange, float[][] rayDirections, HitSource[] raySources, float[] rayData,
                          float[] touch,
                          float[] sound)
     {
-        this.lidarMaxRange = maxRange;
-        this.lidarDirections = lidarDirections;
-        this.lidarSources = lidarSources;
-        this. lidarData = lidarData;
+        this.rayMaxRange = maxRange;
+        this.rayDirections = rayDirections;
+        this.raySources = raySources;
+        this.rayData = rayData;
 
         this.touchData = touch;
-
         this.soundData = sound;
     }
 
-
     public int totalSize() {
-        return lidarData.length + touchData.length + soundData.length;
+        return rayData.length + touchData.length + soundData.length;
     }
 
     public float[] toVector() {
         float[] result = new float[totalSize()];
         int i = 0;
 
-        for (float v : lidarData) result[i++] = v;
+        for (float v : rayData) result[i++] = v;
         for (float v : touchData) result[i++] = v;
         for (float v : soundData) result[i++] = v;
 
         return result;
     }
 
-
     // <--------------------- Getters ------------------------->
-    public int getLidarMaxRange() { return lidarMaxRange; }
-    public float[][] getLidarDirections() { return lidarDirections; }
-    public float[] getLidarData() { return lidarData; }
-    public HitSource[] getLidarSources() { return lidarSources; }
+    public int getRayMaxRange() { return rayMaxRange; }
+    public float[][] getRayDirections() { return rayDirections; }
+    public float[] getRayData() { return rayData; }
+    public HitSource[] getRaySources() { return raySources; }
 
     public float[] getSoundData() { return soundData; }
-
     public float[] getTouchData() { return touchData; }
 }

@@ -5,9 +5,7 @@ import simulator.obstacles.Obstacle;
 
 import java.util.List;
 
-public class LiDARSensor implements Sensor {
-    private static final boolean DEBUG_MODE = false;
-
+public class LiDAR implements RaycastSensor {
     private final int directions_count;
     private final int maxRange;
     private final float[][] directions;
@@ -15,12 +13,12 @@ public class LiDARSensor implements Sensor {
     private HitSource[] lastSources;
 
     // default constructor (8 directions, 120 range)
-    public LiDARSensor() {
+    public LiDAR() {
         this(8, 120);
     }
 
     // custom constructor
-    public LiDARSensor(int directions, int maxRange) {
+    public LiDAR(int directions, int maxRange) {
         this.directions_count = directions;
         this.maxRange = maxRange;
         this.directions = buildDirs(directions);
@@ -100,14 +98,6 @@ public class LiDARSensor implements Sensor {
             }
         }
 
-        // For debugging
-        if (DEBUG_MODE && closest < maxRange) {
-            float hitX = cx + closest * dx;
-            float hitY = cy + closest * dy;
-            System.out.printf("[LiDAR Hit] Origin:(%d,%d) -> Hit:(%.2f,%.2f) | Dist: %.2f | Dir:(%.2f,%.2f) | Source: %s%n",
-                cx, cy, hitX, hitY, closest, dx, dy, source);
-        }
-
         return new RayHit(closest, source);
     }
 
@@ -150,9 +140,12 @@ public class LiDARSensor implements Sensor {
         return (t_min == Float.POSITIVE_INFINITY) ? -1 : t_min;
     }
 
-    public float[][] getDirections() { return directions; }
+    @Override
+    public float[][] getLastDirections() { return directions; }
 
+    @Override
     public int getMaxRange() { return maxRange; }
 
+    @Override
     public HitSource[] getLastSources() { return lastSources; }
 }
