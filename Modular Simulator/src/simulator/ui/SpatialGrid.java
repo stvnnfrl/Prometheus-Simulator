@@ -8,6 +8,8 @@ import java.util.*;
 import java.util.List;
 
 public class SpatialGrid {
+    record CellKey(int x, int y) {}
+
     private final int cellSize;
 
     private final Map<CellKey, List<Obstacle>> obstacleCollisionCells = new HashMap<>();
@@ -27,14 +29,11 @@ public class SpatialGrid {
 
     // <------------------ Insert ---------------------->
     public void insertObstacle(Obstacle o) {
+        removeObstacle(o); // no-op if not present; guarantees no duplicate cell-list entries
         Set<CellKey> cells = getCoveredCells(o.getCollisionBounds());
-
         obstacleCollisionLookup.put(o, cells);
-
         for (CellKey key: cells) {
-            obstacleCollisionCells
-                    .computeIfAbsent(key, k -> new ArrayList<>())
-                    .add(o);
+            obstacleCollisionCells.computeIfAbsent(key, k -> new ArrayList<>()).add(o);
         }
     }
 

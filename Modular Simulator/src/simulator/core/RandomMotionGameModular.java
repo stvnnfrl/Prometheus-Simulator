@@ -1,5 +1,6 @@
 package simulator.core;
 
+import simulator.debug.SpatialMemoryViewer;
 import simulator.movement.*;
 import simulator.obstacles.Door;
 import simulator.obstacles.FloorButton;
@@ -8,13 +9,24 @@ import simulator.ui.GamePanel;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.Supplier;
 
 public class RandomMotionGameModular extends JFrame {
     private final JTextField obsWidthField;
     private final JTextField obsHeightField;
 
+    private final JLabel timerLabel;
+    private Timer simulatorTimer;
+    private int elapsedSeconds;
+
     private final GameModel model;
     private final GamePanel gamePanel;
+
+    private boolean simulationHasStarted = false;
+
+    private static final boolean DEBUG_MODE = true;
+    private SpatialMemoryViewer spatialMemoryViewer;
+
 
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
@@ -31,12 +43,26 @@ public class RandomMotionGameModular extends JFrame {
         JButton startBtn = new JButton("Start");
         JButton stopBtn  = new JButton("Stop");
 
-        MovementStrategy[] strategies = new MovementStrategy[] {
-            new RandomWalkStrategy(),
-            new SeekCenterStrategy(),
-            new DriftRightStrategy()
+        timerLabel = new JLabel();
+        timerLabel.setFont(new Font("Monospaced", Font.BOLD, 14));
+        timerLabel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(Color.GRAY, 1),
+            BorderFactory.createEmptyBorder(2, 6, 2, 6)
+        ));
+        timerLabel.setMinimumSize(new Dimension(105, 25));
+        timerLabel.setPreferredSize(new Dimension(105, 25));
+        timerLabel.setMaximumSize(new Dimension(105, 25));
+        timerLabel.setText("Timer: 0s");
+
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input"};
+        Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
+            RandomWalkStrategy::new,
+            SeekCenterStrategy::new,
+            DriftRightStrategy::new,
+            UserInputStrategy::new
         };
-        JComboBox<MovementStrategy> strategyBox = new JComboBox<>(strategies);
+        JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
+
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
         JButton addDoorBtn       = new JButton("Add a Door");
@@ -60,32 +86,49 @@ public class RandomMotionGameModular extends JFrame {
         obstacleButtons.add(clearObsBtn);
 
         // <----------- Add input fields for customizable obstacle size --------->
-        JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel obstacleInputs = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel inputGrid = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(2, 4, 2, 4);
+        gbc.anchor = GridBagConstraints.WEST;
+
         obsWidthField = new JTextField(4);
         obsHeightField = new JTextField(4);
-
-        obstacleInputs.add(new JLabel("Width (px, 40–150):"));
-        obstacleInputs.add(obsWidthField);
         obsWidthField.setText("40");
-        obsWidthField.setBorder(BorderFactory.createEmptyBorder());
-
-        obstacleInputs.add(new JLabel("Height (px, 40-150):"));
-        obstacleInputs.add(obsHeightField);
         obsHeightField.setText("40");
-        obsHeightField.setBorder(BorderFactory.createEmptyBorder());
+
+        gbc.gridx = 0; gbc.gridy = 0;
+        inputGrid.add(new JLabel("Width (px, 40–150):"), gbc);
+        gbc.gridx = 1;
+        inputGrid.add(obsWidthField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1;
+        inputGrid.add(new JLabel("Height (px, 40–150):"), gbc);
+        gbc.gridx = 1;
+        inputGrid.add(obsHeightField, gbc);
 
         obstaclePanel.add(obstacleButtons);
+
+        obstacleInputs.add(inputGrid);
         obstaclePanel.add(obstacleInputs);
 
         controls.add(startBtn);
         controls.add(stopBtn);
+        controls.add(timerLabel);
         controls.add(new JLabel("Strategy:"));
         controls.add(strategyBox);
         controls.add(obstaclePanel);
 
         // <-------------------- Start and Stop ---------------------->
         startBtn.addActionListener(e -> {
+            if (!simulationHasStarted) {
+                model.spawnCollectibles();
+                simulationHasStarted = true;
+            }
+
             gamePanel.start();
+
+            simulatorTimer.start();
 
             addStaticObsBtn.setEnabled(false);
             addDoorBtn.setEnabled(false);
@@ -97,6 +140,7 @@ public class RandomMotionGameModular extends JFrame {
 
         stopBtn.addActionListener(e -> {
             gamePanel.stop();
+            simulatorTimer.stop();
 
             addStaticObsBtn.setEnabled(true);
             addDoorBtn.setEnabled(model.getDoorCount() < 3);
@@ -104,11 +148,62 @@ public class RandomMotionGameModular extends JFrame {
             clearObsBtn.setEnabled(true);
         });
 
+        // <-------------------- Timer ------------------------->
+        elapsedSeconds = 0;
+        simulatorTimer = new Timer(1000, e -> {
+            elapsedSeconds++;
+            timerLabel.setText("Timer: " + elapsedSeconds + "s");
+
+            if (elapsedSeconds >= 60) { // originally 60
+                elapsedSeconds = 0;
+                timerLabel.setText("Timer: 0s");
+                model.resetMap();
+
+                if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
+
+
+                // at every reset, stop the simulation
+                gamePanel.stop();
+                simulatorTimer.stop();
+
+                simulationHasStarted = false;
+
+                addStaticObsBtn.setEnabled(true);
+                addDoorBtn.setEnabled(model.getDoorCount() < 3);
+                addButtonBtn.setEnabled(model.getButtonCount() < 3);
+                clearObsBtn.setEnabled(true);
+
+                // show new avatar positions after stopping
+                gamePanel.repaint();
+            }
+        });
+
+        gamePanel.setOnWin(() -> {
+            elapsedSeconds = 0;
+            timerLabel.setText("Timer: 0s");
+            model.resetMap();
+
+            if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
+
+            gamePanel.stop();
+            simulatorTimer.stop();
+
+            simulationHasStarted = false;
+
+            addStaticObsBtn.setEnabled(true);
+            addDoorBtn.setEnabled(model.getDoorCount() < 3);
+            addButtonBtn.setEnabled(model.getButtonCount() < 3);
+            clearObsBtn.setEnabled(true);
+
+            gamePanel.repaint();
+        });
+
 
         // <-------------------- Set movement ---------------------->
         strategyBox.addActionListener(e -> {
-            MovementStrategy selected = (MovementStrategy) strategyBox.getSelectedItem();
-            if (selected != null) model.setMovementStrategy(selected);
+            int i = strategyBox.getSelectedIndex();
+            if (i >= 0) model.setMovementStrategy(movementFactories[i]);
+            gamePanel.requestFocusInWindow();
         });
 
 
@@ -127,7 +222,7 @@ public class RandomMotionGameModular extends JFrame {
         });
 
 
-        // <------------------ Adding doors instead of moving obs ---------------->
+        // <------------ Adding doors instead of moving obs ----------->
         gamePanel.setOnObstaclePlaced(obs -> {
             if (obs instanceof Door) {
                 model.incrementDoorCount();
@@ -168,10 +263,15 @@ public class RandomMotionGameModular extends JFrame {
         add(controls, BorderLayout.SOUTH);
         add(gamePanel, BorderLayout.CENTER);
 
-        model.setMovementStrategy(strategies[0]);
-
         pack();
         model.initiate(gamePanel.getWidth(), gamePanel.getHeight());
+        model.setMovementStrategy(RandomWalkStrategy::new);
+
+        if (DEBUG_MODE) {
+            spatialMemoryViewer = new SpatialMemoryViewer(model.getAvatars(), model.getCanvasWidth(), model.getCanvasHeight());
+            spatialMemoryViewer.setVisible(true);
+            gamePanel.setOnSpatialMemoryViewerTick(spatialMemoryViewer::refresh);
+        }
 
         setResizable(false);
         setLocationRelativeTo(null);

@@ -4,30 +4,30 @@ import simulator.avatars.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
 import simulator.obstacles.FloorButton;
+import simulator.sensors.Environment;
 
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 
-public class GameModel {
+public class GameModel implements Environment {
     private int canvasWidth, canvasHeight;
-    private static final int NUM_AVATARS = 12;
-    private static final int AVATAR_SIZE = 35;
+    private static final int NUM_AVATARS = 2; // 12 originally
+    private static final int AVATAR_SIZE = 40;
+
+    private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;
 
     private final SpatialGrid spatialGrid;
 
     private final List<Obstacle> obstacles;
     private final List<Avatar> avatars;
-    private MovementStrategy movementStrategy = new RandomWalkStrategy();
 
     private final Random rng;
 
     private int doorCount = 0;
     private int buttonCount = 0;
-
-    private final int NUM_BATTERIES = 6;
-    private final int NUM_LEAVES = 6;
 
     public GameModel() {
         this.spatialGrid = new SpatialGrid(80);
@@ -43,7 +43,7 @@ public class GameModel {
         this.canvasHeight = canvas_height;
 
         // Default obstacles
-        Home h = new Home(700, 450);
+        Home h = new Home(30, 450);
         Obstacle ob1 = new StaticRectObstacle(200, 150, 100, 200, new Color(180, 180, 180));
         Obstacle ob2 = new StaticRectObstacle(550, 300, 160, 100, new Color(150, 150, 150));
 
@@ -55,37 +55,41 @@ public class GameModel {
         spatialGrid.insertObstacle(ob2);
         spatialGrid.insertObstacle(h);
 
-        // <-- initiate collectibles here, change values here by adding JTextFields??
-        List<Collectible> collectibles = new ArrayList<>();
-
-        for (int i = 0; i < 6; i++) collectibles.add(new Battery(0, 0));
-        for (int i = 0; i < 6; i++) collectibles.add(new Leaf(0, 0));
-
-        spawnCollectibles(this.canvasWidth, this.canvasHeight, collectibles);
-
-        long totalCount = obstacles.stream()
-            .filter(o -> o instanceof Collectible)
-            .count();
-
-        h.setTotalCollectible((int) totalCount);
-
         scatterAvatarsToNonOverlapping(canvas_width, canvas_height);
     }
 
+    public void spawnCollectibles() {
+        List<Collectible> collectibles = new ArrayList<>();
+
+        int numberOfBatteries = 4;
+        int numberOfLeaves = 1;
+        int numberOfCrates = 1;
+
+        for (int i = 0; i < numberOfBatteries; i++) collectibles.add(new Battery(0, 0));
+        for (int i = 0; i < numberOfLeaves; i++) collectibles.add(new Leaf(0, 0));
+        for (int i = 0; i < numberOfCrates; i++) collectibles.add(new Crate(0, 0));
+
+        scatterCollectibles(this.canvasWidth, this.canvasHeight, collectibles);
+
+        Home h = (Home) obstacles.stream()
+            .filter(o -> o instanceof Home)
+            .findFirst()
+            .orElse(null);
+
+        if (h != null) h.setTotalCollectible(numberOfBatteries + numberOfLeaves * Leaf.MAX_HP + numberOfCrates);
+    }
 
     public  List<Avatar> getAvatars() { return avatars; }
 
     public List<Obstacle> getObstacles() { return obstacles; }
 
     // <-------------------- Methods for movement --------------------------->
-    public MovementStrategy getMovementStrategy() {
-        return movementStrategy;
+    public void setMovementStrategy(Supplier<MovementStrategy> factory) {
+        this.currentStrategyFactory = factory;
+        for (Avatar a : avatars) {
+            a.setStrategy(factory.get());
+        }
     }
-
-    public void setMovementStrategy(MovementStrategy strategy) {
-        movementStrategy = strategy;
-    }
-
 
     // <-------------------- Methods for obstacles -------------------------->
     public void addRandomMovingObstacle(int canvas_width, int canvas_height) {
@@ -112,7 +116,8 @@ public class GameModel {
         return new StaticRectObstacle(x, y, w, h, c);
     }
 
-    // <---------------------------- Door methods ------------------------>
+
+    // <-------------------- Door methods ------------------------>
     public Obstacle createDoor(int x, int y) {
         if (doorCount >= 3) return null;
         return switch (doorCount) {
@@ -126,6 +131,7 @@ public class GameModel {
     public int getDoorCount() { return doorCount; }
 
     public void incrementDoorCount() { doorCount++; }
+
 
     // <------------------------ Button methods ---------------------------->
     public Obstacle createButton(int x, int y) {
@@ -156,84 +162,65 @@ public class GameModel {
         return null;
     }
 
-
     public int getButtonCount() { return buttonCount; }
 
     public void incrementButtonCount() { buttonCount++; }
 
+
     // <------------------------ Clear method ---------------------------->
     public void clearObstacles() {
-        obstacles.removeIf(o -> !(o instanceof Home));
+        obstacles.removeIf(o -> !(o instanceof Home || o instanceof Collectible));
         spatialGrid.clearObstacles();
 
         obstacles.forEach(spatialGrid::insertObstacle);
 
         doorCount = 0;
         buttonCount = 0;
-
-        // Reset the counter of Home
-        Home home = ((Home) obstacles.getFirst());
-        home.resetCollected();
-
-        // Reset the collectibles
-        List<Collectible> collectibles = new ArrayList<>();
-        for (int i = 0; i < NUM_BATTERIES; i++) collectibles.add(new Battery(0, 0));
-        for (int i = 0; i < NUM_LEAVES; i++) collectibles.add(new Leaf(0, 0));
-
-        spawnCollectibles(canvasWidth, canvasHeight, collectibles);
-
-        long totalCount = obstacles.stream()
-            .filter(o -> o instanceof Collectible)
-            .count();
-
-        home.setTotalCollectible((int) totalCount);
     }
 
 
     // <-------------------- Canvas update ------------------------->
     public void update(int canvas_width, int canvas_height) {
-        // Update dynamic obstacles first (avatar-safe)
+        // Update obstacles first (avatar-safe)
         for (Obstacle obs : obstacles) {
-            obs.update(canvas_width, canvas_height, avatars);
+            obs.update(canvas_width, canvas_height, avatars, obstacles);
             spatialGrid.updateObstacle(obs);
         }
 
+        // Remove fully collected collectibles from grid and list
+        obstacles.removeIf(o -> {
+            if (o instanceof Collectible c && c.isFullyCollected()) {
+                spatialGrid.removeObstacle(o);
+                return true;
+            }
+            return false;
+        });
+
         // Move avatars with per-pixel collision safety
         for (Avatar a : avatars) {
-            Rectangle bounds = a.getBounds();
-
-            int r = a.getRadius();
-            Rectangle expandedBounds = new Rectangle(
-                bounds.x - r,
-                bounds.y - r,
-                bounds.width + 2 * r,
-                bounds.height + 2 * r
-            );
-
-            List<Obstacle> nearbyObs = spatialGrid.getNearbyObstacles(expandedBounds);
-            List<Avatar> nearbyAvatars = spatialGrid.getNearbyAvatars(expandedBounds);
-
-            a.step(movementStrategy, canvas_width, canvas_height, nearbyObs, nearbyAvatars, new Random(rng.nextLong()));
+            a.step( this, new Random(rng.nextLong()));
             spatialGrid.updateAvatar(a);
         }
     }
 
 
-    // <----------------------- Helpers ---------------------------->
+    // <----------------------- Avatar methods ---------------------------->
     private void scatterAvatarsToNonOverlapping(int canvas_width, int canvas_height) {
         for (int i = 0; i < NUM_AVATARS; i++) {
-            Avatar a = new RobotAgent(0, 0, AVATAR_SIZE);
             int attempts = 0;
             boolean placed = false;
+
+            int chosenX = 0; int chosenY =0;
 
             while (attempts < 2000) {
                 int x = rng.nextInt(Math.max(1, canvas_width - AVATAR_SIZE));
                 int y = rng.nextInt(Math.max(1, canvas_height - AVATAR_SIZE));
 
-                a.setPosition(x, y);
-                Rectangle r = a.getBounds();
+                Rectangle r = new Rectangle(x, y, AVATAR_SIZE, AVATAR_SIZE);
 
                 if (!overlapsSomething(r)) {
+                    chosenX = x;
+                    chosenY = y;
                     placed = true;
                     break;
                 }
@@ -241,6 +228,7 @@ public class GameModel {
             }
 
             if (placed) {
+                Avatar a = new AntAgent(chosenX, chosenY, AVATAR_SIZE); // This chooses if we add AntAgent or RobotAgent
                 spatialGrid.insertAvatar(a);
                 avatars.add(a);
             }
@@ -258,21 +246,10 @@ public class GameModel {
     }
 
 
-    // <------------------- Using the spacial grid ------------------->
-    public List<Obstacle> getNearbyObstacles(Rectangle r) {
-        return spatialGrid.getNearbyObstacles(r);
-    }
-
-    public List<Avatar> getNearbyAvatars(Rectangle r) {
-        return spatialGrid.getNearbyAvatars(r);
-    }
-
     // <---------------- Adding collectibles on the map ----------------->
-    private void spawnCollectibles(int canvasWidth, int canvasHeight, List<Collectible> toSpawn) {
-        int attempts = 0;
-
+    private void scatterCollectibles(int canvasWidth, int canvasHeight, List<Collectible> toSpawn) {
         for (Collectible item : toSpawn) {
-            attempts = 0;
+            int attempts = 0;
             while (attempts < 1000) {
                 int w = item.getWidth();
                 int h = item.getHeight();
@@ -282,7 +259,10 @@ public class GameModel {
                 Rectangle candidate = new Rectangle(x, y, w, h);
 
                 boolean blocked = obstacles.stream()
-                    .filter(o -> o instanceof StaticRectObstacle || o instanceof Door || o instanceof Home)
+                    .filter(o -> o instanceof StaticRectObstacle
+                        || o instanceof Door
+                        || o instanceof Home
+                        || o instanceof FloorButton)
                     .anyMatch(o -> o.getPlacementBounds().intersects(candidate));
 
                 if (!blocked) {
@@ -294,5 +274,110 @@ public class GameModel {
                 attempts++;
             }
         }
+    }
+
+
+    // <------------------------- Map reset ----------------------------->
+    public void resetMap() {
+        // remove all collectibles
+        obstacles.removeIf(o -> {
+            if (o instanceof Collectible) {
+                spatialGrid.removeObstacle(o);
+                return true;
+            }
+            return false;
+        });
+
+        // reset home counter
+        Home home = (Home) obstacles.stream().filter(o -> o instanceof Home).findFirst().orElse(null);
+        if (home != null) home.resetCollected();
+
+        for (Avatar a : avatars) {
+            spatialGrid.removeAvatar(a);
+        }
+        avatars.clear();
+        scatterAvatarsToNonOverlapping(canvasWidth, canvasHeight);
+        setMovementStrategy(currentStrategyFactory);
+    }
+
+    public boolean isWin() {
+        Home home = (Home) obstacles
+            .stream()
+            .filter(o -> o instanceof Home)
+            .findFirst()
+            .orElse(null);
+
+        return home != null && home.isComplete();
+    }
+
+
+    // <------------------------ User input ----------------------------->
+    public void onKeyPressed(int keyCode) {
+        for (Avatar a : avatars) {
+            if (a.getStrategy() instanceof UserInputStrategy u) u.keyPressed(keyCode);
+        }
+    }
+
+    public void onKeyReleased(int keyCode) {
+        for (Avatar a : avatars) {
+            if (a.getStrategy() instanceof UserInputStrategy u) u.keyReleased(keyCode);
+        }
+    }
+
+    public void setAllCrateActions(CrateAction action) {
+        for (Avatar a : avatars) {
+            a.setCrateAction(action);
+            // System.out.println(a.getClass().getSimpleName() + " -> " + a.getCrateAction());
+        }
+    }
+
+
+    // <-------------------- Environment interface ------------------->
+    @Override
+    public int getCanvasWidth() {
+        return canvasWidth;
+    }
+
+    @Override
+    public int getCanvasHeight() {
+        return canvasHeight;
+    }
+
+    @Override
+    public List<Obstacle> getObstaclesNear(int cx, int cy, int range) {
+        Rectangle search = new Rectangle(cx - range, cy - range, 2 * range, 2 * range);
+        return spatialGrid.getNearbyObstacles(search)
+            .stream()
+            .filter(o -> {
+                Rectangle r = o.getCollisionBounds();
+
+                int closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+                int closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
+
+                int dx = cx - closestX;
+                int dy = cy - closestY;
+
+                return dx * dx + dy * dy <= range * range;
+            })
+            .toList();
+    }
+
+    @Override
+    public List<Avatar> getAvatarsNear(int cx, int cy, int range) {
+        Rectangle search = new Rectangle(cx - range, cy - range, 2 * range, 2 * range);
+        return spatialGrid.getNearbyAvatars(search)
+            .stream()
+            .filter(a -> {
+                Rectangle r = a.getBounds();
+
+                int closestX = Math.max(r.x, Math.min(cx, r.x + r.width));
+                int closestY = Math.max(r.y, Math.min(cy, r.y + r.height));
+
+                int dx = cx - closestX;
+                int dy = cy - closestY;
+
+                return dx * dx + dy * dy <= range * range;
+            })
+            .toList();
     }
 }

@@ -18,7 +18,7 @@ public class MovingRectObstacle implements Obstacle {
     }
 
     @Override
-    public void update(int panelWidth, int panelHeight, List<Avatar> avatars) {
+    public void update(int panelWidth, int panelHeight, List<Avatar> avatars, List<Obstacle> obstacles) {
         int remainingX = vx;
         int remainingY = vy;
         int guard = 0;
@@ -93,5 +93,52 @@ public class MovingRectObstacle implements Obstacle {
     public void setPosition(int x, int y) {
         this.x = x;
         this.y = y;
+    }
+
+    // <-------------------- Sensor methods ----------------------->
+    public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
+        double x_min = x;
+        double x_max = x + w;
+        double y_min = y;
+        double y_max = y + h;
+
+        double t_enter_x = Double.NEGATIVE_INFINITY;
+        double t_exit_x  = Double.POSITIVE_INFINITY;
+
+        if (Math.abs(direction_x) < 1e-9) {
+            if (origin_x < x_min || origin_x > x_max) {
+                return -1;
+            }
+        } else {
+            double tx1 = (x_min - origin_x) / direction_x;
+            double tx2 = (x_max - origin_x) / direction_x;
+            t_enter_x = Math.min(tx1, tx2);
+            t_exit_x  = Math.max(tx1, tx2);
+        }
+
+        double t_enter_y = Double.NEGATIVE_INFINITY;
+        double t_exit_y  = Double.POSITIVE_INFINITY;
+
+        if (Math.abs(direction_y) < 1e-9) {
+            if (origin_y < y_min || origin_y > y_max) {
+                return -1;
+            }
+        } else {
+            double ty1 = (y_min - origin_y) / direction_y;
+            double ty2 = (y_max - origin_y) / direction_y;
+            t_enter_y = Math.min(ty1, ty2);
+            t_exit_y  = Math.max(ty1, ty2);
+        }
+
+        double t_enter = Math.max(t_enter_x, t_enter_y);
+        double t_exit  = Math.min(t_exit_x,  t_exit_y);
+
+        if (t_exit < 0 || t_enter > t_exit) {
+            return -1;
+        }
+
+        if (t_enter < 0) return (float) t_exit;
+
+        return (float) t_enter;
     }
 }
