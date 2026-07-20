@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Objects;
 
 public class Crate implements Collectible {
-    private Image sprite;
+    private final Image sprite;
 
-    private double x, y;
+    private double x, y; // Unlike other obstacles, (x, y) = crate's center
     private final int CRATE_SIZE = 80;
 
     private double angle = 0;
@@ -34,7 +34,7 @@ public class Crate implements Collectible {
 
     // <----------------- Circle vs rotated box (change of coordinate) ----------------->
     public CollisionInfo checkAvatarCollision(double cx, double cy, double radius) {
-        // Box rotated by angle 30 deg
+        // Box rotated by angle degrees
         double cos = Math.cos(-angle);
         double sin = Math.sin(-angle);
         double dx = cx - x;
@@ -63,8 +63,8 @@ public class Crate implements Collectible {
 
         double normalX, normalY;
         if (dist > 1e-6) {
-            normalX = distX / dist;
-            normalY = distY / dist;
+            normalX = (cx - worldClosestX) / dist;
+            normalY = (cy - worldClosestY) / dist;
         } else {
             normalX = 0;
             normalY = -1;
@@ -74,47 +74,41 @@ public class Crate implements Collectible {
     }
 
     // <----------------------- Push + torque response ---------------------------->
-    /** Avatar's own movement step (see RobotAgent.collides()) calls this function, or it would otherwise overlap
-     * the box. We move the crate by (dx, dy) - the step the avatar is trying to take, scaled by mass (see below) -
-     * so the crate is displaced in lockstep with the avatar (creating no overlap).
-     *
-     * If several avatars are touching the crate in the same frame, each one calls this in
-     * turn, and each push lands on top of wherever the previous push left the crate - so the
-     * crate's net displacement for the frame is the (additive) sum of every avatar's push
-     *
-     * Returns true if the crate actually moved. If it's pinned against a wall/obstacle and
-     * can't move, this returns false so the caller knows to keep the avatar blocked too,
-     * instead of letting it overlap a crate that has nowhere to go.
-     *
-     * avatarMass lets a heavier crate resist a single pusher: each avatar only transfers its
-     * mass share of the step (avatarMass / this.mass). This allows for avatar collaboration.
-     */
-
-    public boolean pushBy(double dx, double dy, double contactX, double contactY,
-                          List<Obstacle> obstacles, int panelW, int panelH, double avatarMass) {
-        if (dx == 0 && dy == 0) return false;
-
+    public void pushBy(double dx, double dy, double contactX, double contactY,
+                       List<Obstacle> obstacles, List<Avatar> avatars, Avatar pusher,
+                       int panelW, int panelH, double avatarMass) {
         double massShare = avatarMass / mass;
-        double scaleDx = dx * massShare;
-        double scaleDy = dy * massShare;
+        applyForce(dx * massShare, dy * massShare, contactX, contactY, obstacles, avatars, pusher, panelW, panelH);
+    }
 
-        double beforeX = x;
-        double beforeY = y;
+    /**
+     * Avatar calls this function to pull a Crate. pullBy() ignores the return value.
+     * A stuck crate just doesn't follow that tick, it doesn't anchor the avatar in place.
+     */
+    public void pullBy(double dx, double dy, double contactX, double contactY,
+                       List<Obstacle> obstacles, List<Avatar> avatars, Avatar puller,
+                       int panelW, int panelH) {
+        applyForce(dx, dy, contactX, contactY, obstacles, avatars, puller, panelW, panelH);
+    }
 
-        // r = vector from crate center to collision point
+    private void applyForce(double dx, double dy, double contactX, double contactY,
+                            List<Obstacle> obstacles, List<Avatar> avatars, Avatar excludeAvatar,
+                            int panelW, int panelH) {
+        if (dx == 0 && dy == 0) return;
+
+        // r = vector from crate center to collision point.
         double rx = contactX - x;
         double ry = contactY - y;
 
-        x += scaleDx;
-        y += scaleDy;
+        x += dx;
+        y += dy;
 
-        double torque = rx * scaleDy - ry * scaleDx;
+        double torque = rx * dy - ry * dx;
         angle += (torque / inertia) * TORQUE_SCALE;
 
-        // a push should never put the crate through a wall or another solid obstacle
-        resolveObstacleCollisions(obstacles, panelW, panelH);
+        // should never put the crate through a wall, another solid obstacle, or another avatar
+        resolveObstacleCollisions(obstacles, avatars, excludeAvatar, panelW, panelH);
 
-        return x != beforeX || y != beforeY;
     }
 
     // <-------------------- Separating-Axis Theorem for obstacles collision --------------------->
@@ -210,7 +204,12 @@ public class Crate implements Collectible {
         return new Point2D.Double(mtvX, mtvY);
     }
 
-    public void resolveObstacleCollisions(List<Obstacle> obstacles, int panelW, int panelH) {
+    /**
+     * Keeps the crate legal against everything solid (walls, obstacles, and avatars) so a push/pull
+     * should be consistent. excludeAvatar is the avatar currently applying the force (if any).
+     */
+    public void resolveObstacleCollisions(List<Obstacle> obstacles, List<Avatar> avatars, Avatar excludeAvatar,
+                                          int panelW, int panelH) {
         double half = CRATE_SIZE / 2.0;
         double diag = half * Math.sqrt(2);
 
@@ -229,6 +228,21 @@ public class Crate implements Collectible {
                 x += mtv.x;
                 y += mtv.y;
             }
+        }
+
+        if (avatars == null) return;
+
+        for (Avatar a : avatars) {
+            if (a == excludeAvatar) continue;
+
+            int ax = a.getX() + a.getRadius();
+            int ay = a.getY() + a.getRadius();
+
+            CollisionInfo info = checkAvatarCollision(ax, ay, a.getRadius());
+            if (info == null) continue;
+
+            x -= info.normalX * info.penetration;
+            y -= info.normalY * info.penetration;
         }
     }
 
@@ -256,7 +270,7 @@ public class Crate implements Collectible {
 
         // Keep the crate legal each tick: still inside the play area
         // and resolved against any wall/static obstacle it might now be resting against
-        resolveObstacleCollisions(obstacles, panelWidth, panelHeight);
+        resolveObstacleCollisions(obstacles, avatars, null, panelWidth, panelHeight);
 
         // check if inside Home
         for (Obstacle o: obstacles) {
@@ -321,6 +335,8 @@ public class Crate implements Collectible {
 
     @Override
     public int getHeight() { return CRATE_SIZE; }
+
+    public double getMass() { return mass; }
 
     // <-------------- Send progress points to Home -------------->
     public void markDelivered() {

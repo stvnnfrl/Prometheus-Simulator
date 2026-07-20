@@ -24,7 +24,7 @@ public class RandomMotionGameModular extends JFrame {
 
     private boolean simulationHasStarted = false;
 
-    private static final boolean DEBUG_MODE = false;
+    private static final boolean DEBUG_MODE = true;
     private SpatialMemoryViewer spatialMemoryViewer;
 
 

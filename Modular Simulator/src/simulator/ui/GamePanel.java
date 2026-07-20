@@ -1,6 +1,7 @@
 package simulator.ui;
 
 import simulator.avatars.Avatar;
+import simulator.avatars.CrateAction;
 import simulator.obstacles.*;
 
 import javax.swing.*;
@@ -96,6 +97,9 @@ public class GamePanel extends JPanel implements ActionListener {
 
         // user input to move agents
         setupWASD();
+
+        // crate action keys
+        setupCrateActionKeys();
     }
 
 
@@ -240,6 +244,29 @@ public class GamePanel extends JPanel implements ActionListener {
         getActionMap().put(releaseAction, new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
                 model.onKeyReleased(keyCode);
+            }
+        });
+    }
+
+    private void setupCrateActionKeys() {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("M"), "setCrateMove");
+        getActionMap().put("setCrateMove", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                model.setAllCrateActions(CrateAction.MOVE);
+            }
+        });
+
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("P"), "setCratePull");
+        getActionMap().put("setCratePull", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                model.setAllCrateActions(CrateAction.PULL);
+            }
+        });
+
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("O"), "setCratePush");
+        getActionMap().put("setCratePush", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                model.setAllCrateActions(CrateAction.PUSH);
             }
         });
     }

@@ -2,14 +2,11 @@ package simulator.avatars;
 
 import simulator.movement.MovementStrategy;
 import simulator.obstacles.Collectible;
-import simulator.obstacles.Obstacle;
 import simulator.sensors.Environment;
-import simulator.sensors.Sensor;
+import simulator.memory.SpatialMemory;
 
 import java.awt.*;
 import java.util.*;
-import java.util.List;
-
 
 public interface Avatar {
     void step(Environment environment, Random rng);
@@ -19,9 +16,10 @@ public interface Avatar {
 
     int getSize();
     int getRadius();
+    double getFacingAngle();
+
     void setStrategy(MovementStrategy strategy);
     MovementStrategy getStrategy();
-
 
     double getMass();
     double getIntendedDx();
@@ -37,6 +35,11 @@ public interface Avatar {
     void pickUp(Collectible item);
     Collectible deposit();
 
+    // <----------- Crate interaction ------------>
+    CrateAction getCrateAction();
+    void setCrateAction(CrateAction action);
+
+
     // <----------- Sensor methods ------------>
     float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y);
 
@@ -44,5 +47,5 @@ public interface Avatar {
     // <----------- Debug-only ------------>
     // For SpatialMemoryViewer. Not for use by sensors/memory/strategies — agents must
     // keep perceiving only through their own SensorManager/MemoryManager.
-    simulator.memory.SpatialMemory getSpatialMemoryDebugging();
+    SpatialMemory getSpatialMemoryDebugging();
 }

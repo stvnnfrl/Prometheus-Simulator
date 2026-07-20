@@ -45,7 +45,7 @@ public class AStarPathfinder {
 
                 if (!spatial.isSafeForPlanning(nx, ny)) continue;
 
-                double new_g_cost = current.g() + Math.hypot(d[0], d[1]);
+                double new_g_cost = current.g() + Math.hypot(d[0], d[1]) + spatial.dynamicPenalty(nx, ny);
                 long k = SpatialMemory.cellKey(nx, ny);
 
                 if (best_g_cost.containsKey(k) && best_g_cost.get(k) <= new_g_cost) continue;

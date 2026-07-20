@@ -22,9 +22,9 @@ public class SensorManager {
         LiDARSensor lidar = (LiDARSensor) sensors.get(LiDARSensor.class);
 
         return new SensorReading(
-            lidar.getMaxRange(),
-            lidar.getDirections(),
-            lidar.getLastSources(),
+            lidar != null ? lidar.getMaxRange() : 0,
+            lidar != null ? lidar.getDirections() : new float[0][0],
+            lidar != null ? lidar.getLastSources() : new HitSource[0],
             readings.getOrDefault("LiDAR", new float[0]),
 
             readings.getOrDefault("Touch", new float[0]),

@@ -55,15 +55,8 @@ public class SeekCenterStrategy implements MovementStrategy {
 
         boolean currentlyUnsafe = !spatial.isSafeToOccupyFootprint(cx, cy);
 
-        System.out.printf("TICK id=%d curGx=%d curGy=%d cx=%.1f cy=%.1f unsafe=%b goal=%s%n",
-            System.identityHashCode(self), curGx, curGy, cx, cy, currentlyUnsafe,
-            currentGoal == null ? "null" : ("(" + currentGoal[0] + "," + currentGoal[1] + ")")); // <---------------------- TEMP
-
         boolean wasInRecovery = inRecoveryMode;
         inRecoveryMode = currentlyUnsafe;
-
-        System.out.printf("MODE_SWITCH wasRecovery=%b nowRecovery=%b at (%d,%d)%n",
-            wasInRecovery, inRecoveryMode, curGx, curGy); // <----------------------------------------------------------------- TEMP
 
         // Recovery cycle just ended (was unsafe last tick, and safe now).
         // Force a fresh replan so the avatar doesn't immediately walk right back into the same spot.
@@ -97,7 +90,7 @@ public class SeekCenterStrategy implements MovementStrategy {
             if (spatial.isSafeToOccupyFootprint(spatial.getEstimatedX(), spatial.getEstimatedY())) {
                 return new Point(0, 0);
             }
-            spatial.debugPrintInflationAround(curGx, curGy, 10); // <-------------------------------------------------  TEMP
+
             // Boxed in within the search radius
             return new Point(rng.nextInt(9) - 4, rng.nextInt(9) - 4);
         }
@@ -151,11 +144,6 @@ public class SeekCenterStrategy implements MovementStrategy {
 
             target = currentPath.get(currentPathIndex);
         }
-
-        double targetWorldX = target.gx() * spatial.getCellSize() + spatial.getCellSize() / 2.0; // <---------------------------TEMP
-        double targetWorldY = target.gy() * spatial.getCellSize() + spatial.getCellSize() / 2.0;
-        boolean targetFootprintSafe = spatial.isSafeToOccupyFootprint(targetWorldX, targetWorldY);
-        System.out.printf("PATH_TARGET gx=%d gy=%d footprintSafe=%b%n", target.gx(), target.gy(), targetFootprintSafe);
 
         return seekCell(spatial, target.gx(), target.gy());
     }

@@ -17,6 +17,7 @@ public class RobotAgent implements Avatar {
     private int y;
     private final int size;
     private final int radius;
+    private double facingAngle = 0;
 
     private MovementStrategy strategy;
 
@@ -29,13 +30,12 @@ public class RobotAgent implements Avatar {
 
     private Collectible carriedItem;
 
+    private CrateAction crateAction = CrateAction.PUSH;
+
     private final SensorManager sensorManager = new SensorManager();
     private SensorReading lastReading;
 
     private final MemoryManager memoryManager = new MemoryManager();
-
-    private final int debugId = System.identityHashCode(this); // <-------------------------------------------------------- TEMP
-    private static int STEP_CALL_COUNT = 0;  // <---------------------------------------------------------------------------- TEMP
 
     public RobotAgent (int x, int y, int size) {
         this.x = x;
@@ -58,6 +58,7 @@ public class RobotAgent implements Avatar {
     public int getY()    { return y; }
     public int getSize() { return size; }
     public int getRadius() {return radius; }
+    public double getFacingAngle() { return facingAngle; }
 
     public void setPosition(int nx, int ny) { this.x = nx; this.y = ny; }
 
@@ -65,10 +66,6 @@ public class RobotAgent implements Avatar {
 
     public void step(Environment env, Random rng) {
         if (strategy == null) return;
-
-        STEP_CALL_COUNT++; // <------------------------------------------------------------------------------------------------ TEMP
-        System.out.println("RobotAgent.step CALL #" + STEP_CALL_COUNT);
-        System.out.printf("SELF id=%d x=%d y=%d cx=%d cy=%d%n", debugId, x, y, x + radius, y + radius); // TEMP
 
         int cx = x + radius;
         int cy = y + radius;
@@ -83,6 +80,10 @@ public class RobotAgent implements Avatar {
         Point d = strategy.computeDelta(this, lastReading, memoryManager, rng);
         int dx = d.x;
         int dy = d.y;
+
+        if (dx != 0 || dy != 0) {
+            facingAngle = Math.atan2(dy, dx);
+        }
 
         intendedDx = dx;
         intendedDy = dy;
@@ -104,8 +105,7 @@ public class RobotAgent implements Avatar {
             if (remainingX != 0) {
                 int nx = clamp(x + stepX, 0, panelWidth - size);
 
-                if (!collides(nx, y, obstacles, avatars,
-                    stepX, 0, panelWidth, panelHeight)) {
+                if (!collides(nx, y, obstacles, avatars, stepX, 0, panelWidth, panelHeight)) {
                     x = nx;
                     remainingX -= stepX;
                 } else {
@@ -116,8 +116,7 @@ public class RobotAgent implements Avatar {
             if (remainingY != 0) {
                 int ny = clamp(y + stepY, 0, panelHeight - size);
 
-                if (!collides(x, ny, obstacles, avatars,
-                    0, stepY, panelWidth, panelHeight)) {
+                if (!collides(x, ny, obstacles, avatars, 0, stepY, panelWidth, panelHeight)) {
                     y = ny;
                     remainingY -= stepY;
                 } else {
@@ -147,9 +146,9 @@ public class RobotAgent implements Avatar {
                 Crate.CollisionInfo info = crate.checkAvatarCollision(cx, cy, radius);
                 if (info == null) continue;
 
-                boolean moved = crate.pushBy(stepX, stepY, info.contactX(), info.contactY(), obstacles, panelWidth, panelHeight, getMass());
+                if (crateAction == CrateAction.MOVE) return true;
 
-                if (!moved) return true;
+                crate.pushBy(stepX, stepY, info.contactX(), info.contactY(), obstacles, agents,this, panelWidth, panelHeight, mass);
 
                 if (crate.checkAvatarCollision(cx, cy, radius) != null) {
                     return true;
@@ -205,7 +204,10 @@ public class RobotAgent implements Avatar {
 
     public void draw(Graphics g) {
         Image current = isCarryingItem() ? spriteCarrying : spriteIdle;
-        g.drawImage(current, x, y, size, size, null);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.rotate(facingAngle, x + size / 2.0, y + size / 2.0);
+        g2.drawImage(current, x, y, size, size, null);
+        g2.dispose();
     }
 
     @Override
@@ -248,6 +250,17 @@ public class RobotAgent implements Avatar {
     @Override
     public double getIntendedDy() {
         return intendedDy;
+    }
+
+    @Override
+    public CrateAction getCrateAction() {
+        return crateAction;
+    }
+
+    @Override
+    public void setCrateAction(CrateAction action) {
+        // No pull capability - PULL requests fall back to PUSH.
+        this.crateAction = (action == CrateAction.PULL) ? CrateAction.PUSH : action;
     }
 
     // <-------------------- Sensor methods ----------------------->

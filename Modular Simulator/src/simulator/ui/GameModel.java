@@ -162,7 +162,6 @@ public class GameModel implements Environment {
         return null;
     }
 
-
     public int getButtonCount() { return buttonCount; }
 
     public void incrementButtonCount() { buttonCount++; }
@@ -229,7 +228,7 @@ public class GameModel implements Environment {
             }
 
             if (placed) {
-                Avatar a = new RobotAgent(chosenX, chosenY, AVATAR_SIZE); // This chooses if we add AntAgent or RobotAgent
+                Avatar a = new AntAgent(chosenX, chosenY, AVATAR_SIZE); // This chooses if we add AntAgent or RobotAgent
                 spatialGrid.insertAvatar(a);
                 avatars.add(a);
             }
@@ -325,6 +324,13 @@ public class GameModel implements Environment {
         }
     }
 
+    public void setAllCrateActions(CrateAction action) {
+        for (Avatar a : avatars) {
+            a.setCrateAction(action);
+            // System.out.println(a.getClass().getSimpleName() + " -> " + a.getCrateAction());
+        }
+    }
+
 
     // <-------------------- Environment interface ------------------->
     @Override
@@ -374,5 +380,4 @@ public class GameModel implements Environment {
             })
             .toList();
     }
-
 }
