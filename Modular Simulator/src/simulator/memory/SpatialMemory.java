@@ -59,6 +59,9 @@ public class SpatialMemory implements Memory {
     private long beliefMapVersion = 0;
     private final Map<Long, Long> unreachableGoalVersions = new HashMap<>();
 
+    private long knownCellsCacheVersion = -1;
+    private List<CellEntry> knownCellsCache = List.of();
+
     public SpatialMemory(int cellSize, int avatarRadius, double spawnCenterX, double spawnCenterY) {
         this.cellSize = cellSize;
         this.avatarRadius = avatarRadius;
@@ -438,24 +441,21 @@ public class SpatialMemory implements Memory {
     public record CellEntry(int gx, int gy, CellState state) {}
 
     public List<CellEntry> getKnownCells() {
+        if (knownCellsCacheVersion == beliefMapVersion) return knownCellsCache;
+
         List<CellEntry> out = new ArrayList<>();
         for (long k : confidenceGrid.keySet()) {
-            int gx = (int) (k >> 32);
-            int gy = (int) k;
-
-            CellState state = getStaticState(gx, gy);
+            CellState state = discreteState.getOrDefault(k, CellState.UNKNOWN);
             if (state == CellState.UNKNOWN) continue;
 
-            out.add(new CellEntry(gx, gy, state));
+            out.add(new CellEntry((int) (k >> 32), (int) k, state));
         }
 
+        knownCellsCache = out;
+        knownCellsCacheVersion = beliefMapVersion;
         return out;
     }
 
-    /**
-     * Grid cells another avatar is believed to occupy THIS TICK. Not wired
-     * into SpatialMemoryViewer yet, but exposed for whenever a dynamic overlay is needed.
-     */
     public List<int[]> getDynamicCells() {
         List<int[]> out = new ArrayList<>(dynamicGrid.size());
         for (long k : dynamicGrid) {

@@ -103,13 +103,6 @@ public class SpatialMemoryViewer extends JFrame {
                 g2.fillRect(drawX, drawY, cellSize, cellSize);
             }
 
-            for (SpatialMemory.CellEntry e : spatial.getKnownCells()) {
-                int drawX = e.gx() * cellSize;
-                int drawY = e.gy() * cellSize;
-                g2.setColor(colorFor(e.state()));
-                g2.fillRect(drawX, drawY, cellSize, cellSize);
-            }
-
             // Grid lines, same real-pixel frame
             g2.setColor(new Color(255, 255, 255, 25));
             for (int x = 0; x < getWidth(); x += cellSize) g2.drawLine(x, 0, x, getHeight());

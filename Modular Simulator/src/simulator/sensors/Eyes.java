@@ -1,6 +1,7 @@
 package simulator.sensors;
 
 import simulator.avatars.Avatar;
+import simulator.obstacles.Home;
 import simulator.obstacles.Obstacle;
 
 import java.util.List;
@@ -89,7 +90,7 @@ public class Eyes implements RaycastSensor {
             float t = o.rayIntersects(cx, cy, dx, dy);
             if (t >= 0 && t < closest) {
                 closest = t;
-                source = HitSource.OBSTACLE;
+                source = (o instanceof Home) ? HitSource.HOME : HitSource.OBSTACLE;
             }
         }
 

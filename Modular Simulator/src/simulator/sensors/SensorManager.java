@@ -62,12 +62,11 @@ public class SensorManager {
         }
 
         return new SensorReading(
-            maxRange,
-            rayDirections,
-            raySources,
-            rayData,
+            maxRange, rayDirections, raySources, rayData,
+
             readings.getOrDefault("Touch", new float[0]),
-            readings.getOrDefault("Sound", new float[0])
+            readings.getOrDefault("Sound", new float[0]),
+            readings.getOrDefault("Antenna", new float[0])
         );
     }
 

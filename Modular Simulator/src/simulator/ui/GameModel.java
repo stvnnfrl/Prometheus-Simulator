@@ -3,8 +3,8 @@ package simulator.ui;
 import simulator.avatars.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
-import simulator.obstacles.FloorButton;
 import simulator.sensors.Environment;
+import simulator.pheromone.*;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -20,6 +20,7 @@ public class GameModel implements Environment {
     private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;
 
     private final SpatialGrid spatialGrid;
+    private final PheromoneGrid pheromoneGrid;
 
     private final List<Obstacle> obstacles;
     private final List<Avatar> avatars;
@@ -31,6 +32,7 @@ public class GameModel implements Environment {
 
     public GameModel() {
         this.spatialGrid = new SpatialGrid(80);
+        this.pheromoneGrid = new PheromoneGrid(10);
 
         this.obstacles = new ArrayList<>();
         this.avatars = new ArrayList<>();
@@ -82,6 +84,8 @@ public class GameModel implements Environment {
     public  List<Avatar> getAvatars() { return avatars; }
 
     public List<Obstacle> getObstacles() { return obstacles; }
+
+    public PheromoneGrid getPheromoneGrid() { return pheromoneGrid; }
 
     // <-------------------- Methods for movement --------------------------->
     public void setMovementStrategy(Supplier<MovementStrategy> factory) {
@@ -181,10 +185,21 @@ public class GameModel implements Environment {
 
     // <-------------------- Canvas update ------------------------->
     public void update(int canvas_width, int canvas_height) {
+        // Decay the grid first
+        pheromoneGrid.diffuseAndDecayAll();
+
         // Update obstacles first (avatar-safe)
         for (Obstacle obs : obstacles) {
             obs.update(canvas_width, canvas_height, avatars, obstacles);
             spatialGrid.updateObstacle(obs);
+
+            if (obs instanceof PheromoneEmitting emitting) {
+                PheromoneEmitting.PheromoneDeposit deposit = emitting.pendingDeposit();
+                if (deposit != null) {
+                    Rectangle b = obs.getPlacementBounds();
+                    pheromoneGrid.deposit(deposit.type(), b.getCenterX(), b.getCenterY(), deposit.amount());
+                }
+            }
         }
 
         // Remove fully collected collectibles from grid and list
@@ -279,6 +294,8 @@ public class GameModel implements Environment {
 
     // <------------------------- Map reset ----------------------------->
     public void resetMap() {
+        pheromoneGrid.clearAll();
+
         // remove all collectibles
         obstacles.removeIf(o -> {
             if (o instanceof Collectible) {
@@ -379,5 +396,15 @@ public class GameModel implements Environment {
                 return dx * dx + dy * dy <= range * range;
             })
             .toList();
+    }
+
+    @Override
+    public double samplePheromone(PheromoneType type, double worldX, double worldY) {
+        return pheromoneGrid.sample(type, worldX, worldY);
+    }
+
+    @Override
+    public void depositPheromone(PheromoneType type, double worldX, double worldY, double amount) {
+        pheromoneGrid.deposit(type, worldX, worldY, amount);
     }
 }

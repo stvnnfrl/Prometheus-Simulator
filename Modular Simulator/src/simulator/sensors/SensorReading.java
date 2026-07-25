@@ -9,9 +9,12 @@ public class SensorReading {
     float[] touchData;
     float[] soundData;
 
+    float[] pheromoneData;
+
     public SensorReading(int maxRange, float[][] rayDirections, HitSource[] raySources, float[] rayData,
                          float[] touch,
-                         float[] sound)
+                         float[] sound,
+                         float[] pheromone)
     {
         this.rayMaxRange = maxRange;
         this.rayDirections = rayDirections;
@@ -20,10 +23,12 @@ public class SensorReading {
 
         this.touchData = touch;
         this.soundData = sound;
+
+        this.pheromoneData = pheromone;
     }
 
     public int totalSize() {
-        return rayData.length + touchData.length + soundData.length;
+        return rayData.length + touchData.length + soundData.length + pheromoneData.length;
     }
 
     public float[] toVector() {
@@ -33,6 +38,7 @@ public class SensorReading {
         for (float v : rayData) result[i++] = v;
         for (float v : touchData) result[i++] = v;
         for (float v : soundData) result[i++] = v;
+        for (float v : pheromoneData) result[i++] = v;
 
         return result;
     }
@@ -45,4 +51,6 @@ public class SensorReading {
 
     public float[] getSoundData() { return soundData; }
     public float[] getTouchData() { return touchData; }
+
+    public float[] getPheromoneData() { return pheromoneData; }
 }

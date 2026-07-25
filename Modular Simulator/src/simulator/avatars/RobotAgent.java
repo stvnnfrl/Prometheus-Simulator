@@ -28,6 +28,7 @@ public class RobotAgent implements Avatar {
     private final Image spriteIdle;
     private final Image spriteCarrying;
 
+    private boolean collectsLeaf = false;
     private Collectible carriedItem;
 
     private CrateAction crateAction = CrateAction.PUSH;
@@ -219,6 +220,15 @@ public class RobotAgent implements Avatar {
     public MovementStrategy getStrategy() { return strategy; }
 
     // <----------------------- Item methods ---------------------------->
+    @Override
+    public boolean wantsToCollect(Collectible item) {
+        if (item instanceof Leaf) return collectsLeaf;
+        return true;
+    }
+
+    public boolean isCollectingBatteries() { return collectsLeaf; }
+    public void setCollectsBatteries(boolean value) { this.collectsLeaf = value; }
+
     @Override
     public boolean isCarryingItem() {
         return carriedItem != null;

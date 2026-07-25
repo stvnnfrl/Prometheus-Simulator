@@ -7,6 +7,7 @@ import simulator.obstacles.*;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -24,7 +25,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
     private Runnable onWin;
 
-    private Runnable onSpatialMemoryViewerTick;
+    private final List<Runnable> debugTickListeners = new ArrayList<>();
 
 
     public GamePanel(GameModel model) {
@@ -176,7 +177,7 @@ public class GamePanel extends JPanel implements ActionListener {
         model.update(getWidth(), getHeight());
         repaint();
 
-        if (onSpatialMemoryViewerTick != null) onSpatialMemoryViewerTick.run();
+        for (Runnable listener : debugTickListeners) listener.run();
 
         if (model.isWin()) {
             onWin.run();
@@ -219,8 +220,8 @@ public class GamePanel extends JPanel implements ActionListener {
 
 
     // <------------------ Debug viewer refresh -------------------->
-    public void setOnSpatialMemoryViewerTick(Runnable onSpatialMemoryViewerTick) {
-        this.onSpatialMemoryViewerTick = onSpatialMemoryViewerTick;
+    public void addDebugTickListener(Runnable listener) {
+        debugTickListeners.add(listener);
     }
 
 

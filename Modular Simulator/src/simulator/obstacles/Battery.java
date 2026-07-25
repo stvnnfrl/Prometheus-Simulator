@@ -32,7 +32,7 @@ public class Battery implements Collectible {
         if (pickedUp) return;
 
         for (Avatar a : avatars) {
-            if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem()) {
+            if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem() && a.wantsToCollect(this)) {
                 a.pickUp(this);
                 pickedUp = true;
                 break;
