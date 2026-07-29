@@ -178,7 +178,16 @@ public class AntAgent implements Avatar {
         if (strategy instanceof PheromoneEmitting emitting) {
             PheromoneEmitting.PheromoneDeposit deposit = emitting.pendingDeposit();
             if (deposit != null) {
-                env.depositPheromone(deposit.type(), x + radius, y + radius, deposit.amount());
+                double intendedDist = Math.hypot(intendedDx, intendedDy);
+                double actualDist = Math.hypot(actualDx, actualDy);
+                double progressFraction = intendedDist > 1e-6
+                    ? Math.min(1.0, actualDist/ intendedDist)
+                    : 0.0;
+
+                if (progressFraction > 0.0) {
+                    env.depositPheromone(deposit.type(), x + radius, y + radius,
+                        deposit.amount() * progressFraction);
+                }
             }
         }
     }

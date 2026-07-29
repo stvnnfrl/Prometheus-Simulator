@@ -103,11 +103,6 @@ public class SpatialMemoryViewer extends JFrame {
                 g2.fillRect(drawX, drawY, cellSize, cellSize);
             }
 
-            // Grid lines, same real-pixel frame
-            g2.setColor(new Color(255, 255, 255, 25));
-            for (int x = 0; x < getWidth(); x += cellSize) g2.drawLine(x, 0, x, getHeight());
-            for (int y = 0; y < getHeight(); y += cellSize) g2.drawLine(0, y, getWidth(), y);
-
             // Avatar's believed current cell, highlighted
             int curGx = spatial.getCurrentGx();
             int curGy = spatial.getCurrentGy();

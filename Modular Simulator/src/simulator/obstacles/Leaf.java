@@ -14,9 +14,9 @@ public class Leaf implements Collectible {
     private final int LEAF_SIZE = 80;
 
 
-    public static final int MAX_HP = 30;
+    public static final int MAX_HP = 20;
 
-    private int hp = 30;                    // controls draw/update visibility
+    private int hp = 20;                    // controls draw/update visibility
     private boolean fullyDelivered = false; // controls isFullyCollected (removal from list)
     private int pendingProgress = 0;
 

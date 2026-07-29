@@ -50,6 +50,7 @@ public class SensorReading {
     public HitSource[] getRaySources() { return raySources; }
 
     public float[] getSoundData() { return soundData; }
+
     public float[] getTouchData() { return touchData; }
 
     public float[] getPheromoneData() { return pheromoneData; }

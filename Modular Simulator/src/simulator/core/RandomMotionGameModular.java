@@ -27,7 +27,7 @@ public class RandomMotionGameModular extends JFrame {
     private static final boolean SPATIAL_MEM_DEBUG_MODE = false;
     private SpatialMemoryViewer spatialMemoryViewer;
 
-    private static final boolean PHEROMONE_GRID_DEBUG_MODE = false;
+    private static final boolean PHEROMONE_GRID_DEBUG_MODE = true;
     private PheromoneGridViewer pheromoneGridViewer;
 
 
@@ -56,16 +56,16 @@ public class RandomMotionGameModular extends JFrame {
         timerLabel.setMaximumSize(new Dimension(105, 25));
         timerLabel.setText("Timer: 0s");
 
-        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Find Home"};
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Collect Leaf"};
         Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
             RandomWalkStrategy::new,
             SeekCenterStrategy::new,
             DriftRightStrategy::new,
             UserInputStrategy::new,
-            FindHomeStrategy::new
+            HomeAndForageStrategy::new,
         };
         JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
-
+        strategyBox.setMaximumRowCount(4);
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
         JButton addDoorBtn       = new JButton("Add a Door");
@@ -157,7 +157,7 @@ public class RandomMotionGameModular extends JFrame {
             elapsedSeconds++;
             timerLabel.setText("Timer: " + elapsedSeconds + "s");
 
-            if (elapsedSeconds >= 60) { // originally 60
+            if (elapsedSeconds >= 180) { // originally 60
                 elapsedSeconds = 0;
                 timerLabel.setText("Timer: 0s");
                 model.resetMap();
