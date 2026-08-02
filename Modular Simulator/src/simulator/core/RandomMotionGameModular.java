@@ -1,6 +1,6 @@
 package simulator.core;
 
-import simulator.debug.SpatialMemoryViewer;
+import simulator.debug.*;
 import simulator.movement.*;
 import simulator.obstacles.Door;
 import simulator.obstacles.FloorButton;
@@ -24,14 +24,16 @@ public class RandomMotionGameModular extends JFrame {
 
     private boolean simulationHasStarted = false;
 
-    private static final boolean DEBUG_MODE = true;
+    private static final boolean SPATIAL_MEM_DEBUG_MODE = false;
     private SpatialMemoryViewer spatialMemoryViewer;
+
+    private static final boolean PHEROMONE_GRID_DEBUG_MODE = true;
+    private PheromoneGridViewer pheromoneGridViewer;
 
 
     public RandomMotionGameModular() {
         setTitle("Random Motion Game — Modular Movement + Dynamic Obstacles");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
 
         model = new GameModel();
 
@@ -50,19 +52,21 @@ public class RandomMotionGameModular extends JFrame {
             BorderFactory.createEmptyBorder(2, 6, 2, 6)
         ));
         timerLabel.setMinimumSize(new Dimension(105, 25));
-        timerLabel.setPreferredSize(new Dimension(105, 25));
-        timerLabel.setMaximumSize(new Dimension(105, 25));
+        timerLabel.setPreferredSize(new Dimension(120, 25));
+        timerLabel.setMaximumSize(new Dimension(150, 25));
         timerLabel.setText("Timer: 0s");
 
-        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input"};
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Collect Leaf", "Collect Crate"};
         Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
             RandomWalkStrategy::new,
             SeekCenterStrategy::new,
             DriftRightStrategy::new,
-            UserInputStrategy::new
+            UserInputStrategy::new,
+            HomeAndForageStrategy::new,
+            CrateHelpStrategy::new,
         };
         JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
-
+        strategyBox.setMaximumRowCount(4);
 
         JButton addStaticObsBtn  = new JButton("Add Static Obstacle");
         JButton addDoorBtn       = new JButton("Add a Door");
@@ -154,12 +158,12 @@ public class RandomMotionGameModular extends JFrame {
             elapsedSeconds++;
             timerLabel.setText("Timer: " + elapsedSeconds + "s");
 
-            if (elapsedSeconds >= 60) { // originally 60
+            if (elapsedSeconds >= 180) { // originally 60
                 elapsedSeconds = 0;
                 timerLabel.setText("Timer: 0s");
                 model.resetMap();
 
-                if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
+                if (SPATIAL_MEM_DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
 
 
                 // at every reset, stop the simulation
@@ -183,7 +187,7 @@ public class RandomMotionGameModular extends JFrame {
             timerLabel.setText("Timer: 0s");
             model.resetMap();
 
-            if (DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
+            if (SPATIAL_MEM_DEBUG_MODE) spatialMemoryViewer.rebuild(model.getAvatars());
 
             gamePanel.stop();
             simulatorTimer.stop();
@@ -257,6 +261,7 @@ public class RandomMotionGameModular extends JFrame {
             addButtonBtn.setEnabled(true);
         });
 
+
         // <--------------------- Frame setup ---------------------------->
         gamePanel.setPreferredSize(new Dimension(900, 600));
         setLayout(new BorderLayout());
@@ -267,10 +272,17 @@ public class RandomMotionGameModular extends JFrame {
         model.initiate(gamePanel.getWidth(), gamePanel.getHeight());
         model.setMovementStrategy(RandomWalkStrategy::new);
 
-        if (DEBUG_MODE) {
+        if (SPATIAL_MEM_DEBUG_MODE) {
             spatialMemoryViewer = new SpatialMemoryViewer(model.getAvatars(), model.getCanvasWidth(), model.getCanvasHeight());
             spatialMemoryViewer.setVisible(true);
-            gamePanel.setOnSpatialMemoryViewerTick(spatialMemoryViewer::refresh);
+            gamePanel.addDebugTickListener(spatialMemoryViewer::refresh);
+        }
+
+        if (PHEROMONE_GRID_DEBUG_MODE) {
+            pheromoneGridViewer = new PheromoneGridViewer(model.getPheromoneGrid(), model.getObstacles(), model.getAvatars(),
+                model.getCanvasWidth(), model.getCanvasHeight());
+            pheromoneGridViewer.setVisible(true);
+            gamePanel.addDebugTickListener(pheromoneGridViewer::refresh);
         }
 
         setResizable(false);

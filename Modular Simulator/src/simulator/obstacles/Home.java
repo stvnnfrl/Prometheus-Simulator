@@ -1,13 +1,15 @@
 package simulator.obstacles;
 
 import simulator.avatars.Avatar;
+import simulator.pheromone.PheromoneEmitting;
+import simulator.pheromone.PheromoneType;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 import java.util.Objects;
 
-public class Home implements Obstacle {
+public class Home implements Obstacle, PheromoneEmitting {
     private final Image sprite;
 
     private int x, y;
@@ -15,6 +17,9 @@ public class Home implements Obstacle {
 
     private int collected = 0;
     private int totalCollectibles = 0;
+
+    private static final double BEACON_STRENGTH = 8.0;
+
 
     public Home(int x, int y) {
         this.x = x;
@@ -116,7 +121,7 @@ public class Home implements Obstacle {
 
     // <-------------------- Sensor methods ----------------------->
     @Override
-    public boolean blocksLidarSensor() { return false; }
+    public boolean blocksLidarSensor() { return true; }
 
     public float rayIntersects(int origin_x, int origin_y, float direction_x, float direction_y) {
         double x_min = x;
@@ -162,5 +167,11 @@ public class Home implements Obstacle {
         if (t_enter < 0) return (float) t_exit;
 
         return (float) t_enter;
+    }
+
+    // <------------------------ Pheromone methods ------------------------->
+    @Override
+    public PheromoneDeposit pendingDeposit() {
+        return new PheromoneDeposit(PheromoneType.HOME_TRAIL, BEACON_STRENGTH);
     }
 }

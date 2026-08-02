@@ -2,6 +2,8 @@ package simulator.sensors;
 
 import simulator.avatars.Avatar;
 import simulator.obstacles.Obstacle;
+import simulator.pheromone.PheromoneType;
+
 import java.util.List;
 
 /**
@@ -13,4 +15,7 @@ public interface Environment {
     int getCanvasHeight();
     List<Obstacle> getObstaclesNear(int cx, int cy, int range);
     List<Avatar> getAvatarsNear(int cx, int cy, int range);
+
+    double samplePheromone(PheromoneType type, double worldX, double worldY);
+    void depositPheromone(PheromoneType type, double worldX, double worldY, double amount);
 }

@@ -31,6 +31,7 @@ public interface Avatar {
 
     void draw(Graphics g);
 
+    boolean wantsToCollect(Collectible item);
     boolean isCarryingItem();
     void pickUp(Collectible item);
     Collectible deposit();

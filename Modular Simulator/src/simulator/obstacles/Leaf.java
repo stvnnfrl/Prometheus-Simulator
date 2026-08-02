@@ -14,9 +14,9 @@ public class Leaf implements Collectible {
     private final int LEAF_SIZE = 80;
 
 
-    public static final int MAX_HP = 10;
+    public static final int MAX_HP = 20;
 
-    private int hp = 10;                    // controls draw/update visibility
+    private int hp = 20;                    // controls draw/update visibility
     private boolean fullyDelivered = false; // controls isFullyCollected (removal from list)
     private int pendingProgress = 0;
 
@@ -50,7 +50,7 @@ public class Leaf implements Collectible {
         if (isFullyCollected()) return;
 
         for (Avatar a : avatars) {
-            if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem()) {
+            if (getPlacementBounds().intersects(a.getBounds()) && !a.isCarryingItem() && a.wantsToCollect(this)) {
                 a.pickUp(this);
                 bite();
                 break;

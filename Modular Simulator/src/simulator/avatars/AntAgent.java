@@ -3,7 +3,12 @@ package simulator.avatars;
 import simulator.memory.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
+import simulator.pheromone.PheromoneEmitting;
 import simulator.sensors.*;
+import simulator.sensors.mechanoreception.Mandibles;
+import simulator.sensors.smell.Antennae;
+import simulator.sensors.sight.Eyes;
+import simulator.sensors.touch.Tarsi;
 
 import javax.swing.*;
 import java.awt.*;
@@ -28,6 +33,7 @@ public class AntAgent implements Avatar {
     private final Image spriteIdle;
     private final Image spriteCarrying;
 
+    private boolean collectsBattery = false;
     private Collectible carriedItem;
 
     private CrateAction crateAction = CrateAction.PUSH;
@@ -57,11 +63,12 @@ public class AntAgent implements Avatar {
 
         // add sensors
         sensorManager.add(new Eyes(8, 75, 45));
+        sensorManager.add(new Antennae(20));
+        sensorManager.add(new Tarsi());
+        sensorManager.add(new Mandibles());
 
         // add memory
-        memoryManager.add(new LocationMemory(x + radius, y + radius));
-        //memoryManager.add(new HistoryMemory(20));
-        memoryManager.add(new SpatialMemory(5, radius, x + radius, y + radius));
+        memoryManager.add(new PathIntegrationMemory());
     }
 
     public int getX()    { return x; }
@@ -171,6 +178,23 @@ public class AntAgent implements Avatar {
         double actualDx = x - startX;
         double actualDy = y - startY;
         memoryManager.update(this, lastReading, actualDx, actualDy);
+
+        // 4. After movement, deposit pheromone
+        if (strategy instanceof PheromoneEmitting emitting) {
+            PheromoneEmitting.PheromoneDeposit deposit = emitting.pendingDeposit();
+            if (deposit != null) {
+                double intendedDist = Math.hypot(intendedDx, intendedDy);
+                double actualDist = Math.hypot(actualDx, actualDy);
+                double progressFraction = intendedDist > 1e-6
+                    ? Math.min(1.0, actualDist/ intendedDist)
+                    : 0.0;
+
+                if (progressFraction > 0.0) {
+                    env.depositPheromone(deposit.type(), x + radius, y + radius,
+                        deposit.amount() * progressFraction);
+                }
+            }
+        }
     }
 
 
@@ -260,6 +284,15 @@ public class AntAgent implements Avatar {
     public MovementStrategy getStrategy() { return strategy; }
 
     // <----------------------- Item methods ---------------------------->
+    @Override
+    public boolean wantsToCollect(Collectible item) {
+        if (item instanceof Battery) return collectsBattery;
+        return true;
+    }
+
+    public boolean isCollectingBatteries() { return collectsBattery; }
+    public void setCollectsBatteries(boolean value) { this.collectsBattery = value; }
+
     @Override
     public boolean isCarryingItem() {
         return carriedItem != null;

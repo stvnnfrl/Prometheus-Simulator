@@ -12,7 +12,7 @@ public class Crate implements Collectible {
     private final Image sprite;
 
     private double x, y; // Unlike other obstacles, (x, y) = crate's center
-    private final int CRATE_SIZE = 80;
+    public static final int CRATE_SIZE = 80;
 
     private double angle = 0;
     private final double mass = 4.0;
@@ -77,7 +77,7 @@ public class Crate implements Collectible {
     public void pushBy(double dx, double dy, double contactX, double contactY,
                        List<Obstacle> obstacles, List<Avatar> avatars, Avatar pusher,
                        int panelW, int panelH, double avatarMass) {
-        double massShare = avatarMass / mass;
+        double massShare = avatarMass / (avatarMass + mass);
         applyForce(dx * massShare, dy * massShare, contactX, contactY, obstacles, avatars, pusher, panelW, panelH);
     }
 
@@ -337,6 +337,8 @@ public class Crate implements Collectible {
     public int getHeight() { return CRATE_SIZE; }
 
     public double getMass() { return mass; }
+
+    public double getAngle() { return angle; }
 
     // <-------------- Send progress points to Home -------------->
     public void markDelivered() {
