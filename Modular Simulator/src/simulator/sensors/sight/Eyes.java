@@ -1,18 +1,20 @@
-package simulator.sensors;
+package simulator.sensors.sight;
 
 import simulator.avatars.Avatar;
 import simulator.obstacles.Home;
 import simulator.obstacles.Obstacle;
+import simulator.obstacles.Crate;
+import simulator.sensors.CategoryReading;
+import simulator.sensors.Environment;
+import simulator.sensors.Sensor;
+import simulator.sensors.SensorCategory;
 
 import java.util.List;
 
-public class Eyes implements RaycastSensor {
+public class Eyes implements Sensor {
     private final int rayCount;
     private final int maxRange;
     private final double fovRadians;
-
-    private HitSource[] lastSources;
-    private float[][] lastDirections;
 
     public Eyes(int rayCount, int maxRange, double fovDegrees) {
         this.rayCount = rayCount;
@@ -40,20 +42,12 @@ public class Eyes implements RaycastSensor {
     }
 
     @Override
-    public String getName() {
-        return "Eyes";
-    }
+    public SensorCategory getCategory() { return SensorCategory.RAYCAST; }
 
     @Override
-    public int getOutputSize() {
-        return rayCount;
-    }
-
-    @Override
-    public float[] sense(Avatar self, Environment env) {
-        this.lastDirections = buildDirs(self.getFacingAngle());
-
-        float[] result = new float[rayCount];
+    public CategoryReading sense(Avatar self, Environment env) {
+        float[][] directions = buildDirs(self.getFacingAngle());
+        float[] distances = new float[rayCount];
         HitSource[] sources = new HitSource[rayCount];
 
         int cx = self.getX() + self.getRadius();
@@ -63,13 +57,12 @@ public class Eyes implements RaycastSensor {
         List<Avatar> avs = env.getAvatarsNear(cx, cy, maxRange);
 
         for (int i = 0; i < rayCount; i++) {
-            RayHit hit = castRay(cx, cy, lastDirections[i][0], lastDirections[i][1], self, obs, avs, env);
-            result[i] = hit.distance();
+            RayHit hit = castRay(cx, cy, directions[i][0], directions[i][1], self, obs, avs, env);
+            distances[i] = hit.distance();
             sources[i] = hit.source();
         }
 
-        this.lastSources = sources;
-        return result;
+        return new RaycastReading(directions, sources, distances, maxRange);
     }
 
     private record RayHit(float distance, HitSource source) {}
@@ -90,7 +83,9 @@ public class Eyes implements RaycastSensor {
             float t = o.rayIntersects(cx, cy, dx, dy);
             if (t >= 0 && t < closest) {
                 closest = t;
-                source = (o instanceof Home) ? HitSource.HOME : HitSource.OBSTACLE;
+                source = (o instanceof Home) ? HitSource.HOME
+                    : (o instanceof Crate) ? HitSource.CRATE
+                    : HitSource.OBSTACLE;
             }
         }
 
@@ -118,13 +113,4 @@ public class Eyes implements RaycastSensor {
 
         return (t_min == Float.POSITIVE_INFINITY) ? -1 : t_min;
     }
-
-    @Override
-    public float[][] getLastDirections() { return lastDirections; }
-
-    @Override
-    public int getMaxRange() { return maxRange; }
-
-    @Override
-    public HitSource[] getLastSources() { return lastSources; }
 }

@@ -5,6 +5,10 @@ import simulator.movement.*;
 import simulator.obstacles.*;
 import simulator.pheromone.PheromoneEmitting;
 import simulator.sensors.*;
+import simulator.sensors.mechanoreception.Mandibles;
+import simulator.sensors.smell.Antennae;
+import simulator.sensors.sight.Eyes;
+import simulator.sensors.touch.Tarsi;
 
 import javax.swing.*;
 import java.awt.*;
@@ -61,6 +65,7 @@ public class AntAgent implements Avatar {
         sensorManager.add(new Eyes(8, 75, 45));
         sensorManager.add(new Antennae(20));
         sensorManager.add(new Tarsi());
+        sensorManager.add(new Mandibles());
 
         // add memory
         memoryManager.add(new PathIntegrationMemory());

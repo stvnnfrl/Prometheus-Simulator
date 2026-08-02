@@ -1,57 +1,55 @@
 package simulator.sensors;
 
+import simulator.sensors.mechanoreception.MechanoReading;
+import simulator.sensors.sight.RaycastReading;
+import simulator.sensors.smell.SmellReading;
+import simulator.sensors.touch.TouchReading;
+
+import java.util.Map;
+
 public class SensorReading {
-    int rayMaxRange;
-    float[][] rayDirections;
-    HitSource[] raySources;
-    float[] rayData;
+    private final Map<SensorCategory, CategoryReading> readings;
 
-    float[] touchData;
-    float[] soundData;
-
-    float[] pheromoneData;
-
-    public SensorReading(int maxRange, float[][] rayDirections, HitSource[] raySources, float[] rayData,
-                         float[] touch,
-                         float[] sound,
-                         float[] pheromone)
-    {
-        this.rayMaxRange = maxRange;
-        this.rayDirections = rayDirections;
-        this.raySources = raySources;
-        this.rayData = rayData;
-
-        this.touchData = touch;
-        this.soundData = sound;
-
-        this.pheromoneData = pheromone;
+    SensorReading(Map<SensorCategory, CategoryReading> readings) {
+        this.readings = readings;
     }
 
-    public int totalSize() {
-        return rayData.length + touchData.length + soundData.length + pheromoneData.length;
+    public RaycastReading raycast() {
+        CategoryReading r = readings.get(SensorCategory.RAYCAST);
+        return r != null ? (RaycastReading) r : RaycastReading.EMPTY;
+    }
+
+    public TouchReading touch() {
+        CategoryReading r = readings.get(SensorCategory.TOUCH);
+        return r != null ? (TouchReading) r : TouchReading.EMPTY;
+    }
+
+    public SmellReading smell() {
+        CategoryReading r = readings.get(SensorCategory.SMELL);
+        return r != null ? (SmellReading) r : SmellReading.EMPTY;
+    }
+
+    public MechanoReading mechano() {
+        CategoryReading r = readings.get(SensorCategory.MECHANO);
+        return r != null ? (MechanoReading) r : MechanoReading.EMPTY;
     }
 
     public float[] toVector() {
-        float[] result = new float[totalSize()];
+        float[] ray = raycast().toVector();
+        float[] touch = touch().toVector();
+        float[] smell = smell().toVector();
+        float[] mechano = mechano().toVector();
+
+        float[] result = new float[ray.length + touch.length + smell.length + mechano.length];
         int i = 0;
-
-        for (float v : rayData) result[i++] = v;
-        for (float v : touchData) result[i++] = v;
-        for (float v : soundData) result[i++] = v;
-        for (float v : pheromoneData) result[i++] = v;
-
+        for (float v : ray) result[i++] = v;
+        for (float v : touch) result[i++] = v;
+        for (float v : smell) result[i++] = v;
+        for (float v : mechano) result[i++] = v;
         return result;
     }
 
-    // <--------------------- Getters ------------------------->
-    public int getRayMaxRange() { return rayMaxRange; }
-    public float[][] getRayDirections() { return rayDirections; }
-    public float[] getRayData() { return rayData; }
-    public HitSource[] getRaySources() { return raySources; }
-
-    public float[] getSoundData() { return soundData; }
-
-    public float[] getTouchData() { return touchData; }
-
-    public float[] getPheromoneData() { return pheromoneData; }
+    public int totalSize() {
+        return raycast().toVector().length + touch().toVector().length + smell().toVector().length + mechano().toVector().length;
+    }
 }

@@ -4,6 +4,7 @@ import simulator.memory.*;
 import simulator.movement.*;
 import simulator.obstacles.*;
 import simulator.sensors.*;
+import simulator.sensors.sight.LiDAR;
 
 import javax.swing.*;
 import java.awt.*;

@@ -1,11 +1,15 @@
-package simulator.sensors;
+package simulator.sensors.sight;
 
 import simulator.avatars.Avatar;
 import simulator.obstacles.Obstacle;
+import simulator.sensors.CategoryReading;
+import simulator.sensors.Environment;
+import simulator.sensors.Sensor;
+import simulator.sensors.SensorCategory;
 
 import java.util.List;
 
-public class LiDAR implements RaycastSensor {
+public class LiDAR implements Sensor {
     private final int directions_count;
     private final int maxRange;
     private final float[][] directions;
@@ -37,34 +41,27 @@ public class LiDAR implements RaycastSensor {
     }
 
     @Override
-    public String getName() {
-        return "LiDAR";
-    }
+    public SensorCategory getCategory() { return SensorCategory.RAYCAST; }
+
 
     @Override
-    public int getOutputSize() {
-        return directions_count;
-    }
-
-    @Override
-    public float[] sense(Avatar self, Environment env) {
-        float[] result = new float[directions_count];
+    public CategoryReading sense(Avatar self, Environment env) {
+        float[] distances = new float[directions_count];
         HitSource[] sources = new HitSource[directions_count];
 
         int cx = self.getX() + self.getRadius();
         int cy = self.getY() + self.getRadius();
 
         List<Obstacle> obs = env.getObstaclesNear(cx, cy, maxRange);
-        List<Avatar> avs = env.getAvatarsNear(cx, cy,  maxRange);
+        List<Avatar> avs = env.getAvatarsNear(cx, cy, maxRange);
 
         for (int i = 0; i < directions_count; i++) {
             RayHit hit = castRay(cx, cy, directions[i][0], directions[i][1], self, obs, avs, env);
-            result[i] = hit.distance();
+            distances[i] = hit.distance();
             sources[i] = hit.source();
         }
 
-        this.lastSources = sources;
-        return result;
+        return new RaycastReading(directions, sources, distances, maxRange);
     }
 
     private record RayHit(float distance, HitSource source) {}
@@ -139,13 +136,4 @@ public class LiDAR implements RaycastSensor {
 
         return (t_min == Float.POSITIVE_INFINITY) ? -1 : t_min;
     }
-
-    @Override
-    public float[][] getLastDirections() { return directions; }
-
-    @Override
-    public int getMaxRange() { return maxRange; }
-
-    @Override
-    public HitSource[] getLastSources() { return lastSources; }
 }

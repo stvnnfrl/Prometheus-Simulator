@@ -1,7 +1,14 @@
-package simulator.sensors;
+package simulator.sensors.smell;
 
 import simulator.avatars.Avatar;
 import simulator.pheromone.PheromoneType;
+import simulator.sensors.CategoryReading;
+import simulator.sensors.Environment;
+import simulator.sensors.Sensor;
+import simulator.sensors.SensorCategory;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 public class Antennae implements Sensor {
     public static final int ANGLE_COUNT = 3;
@@ -15,43 +22,34 @@ public class Antennae implements Sensor {
         this.antennaDistance = 12;
     }
 
-    public Antennae(double antennaDistance) {
-        this.antennaDistance = antennaDistance;
-    }
+    public Antennae(double antennaDistance) { this.antennaDistance = antennaDistance; }
 
     @Override
-    public String getName() { return "Antenna"; }
+    public SensorCategory getCategory() { return SensorCategory.SMELL; }
 
     @Override
-    public int getOutputSize() { return ANGLE_COUNT * PheromoneType.values().length; }
-
-    @Override
-    public float[] sense(Avatar self, Environment env) {
-        float[] out = new float[getOutputSize()];
-
+    public CategoryReading sense(Avatar self, Environment env) {
         int cx = self.getX() + self.getRadius();
         int cy = self.getY() + self.getRadius();
         double facingAngle = self.getFacingAngle();
         double[] angleOffsets = {-ANTENNAE_SPREAD / 2, 0, ANTENNAE_SPREAD / 2};
 
-        PheromoneType[] types = PheromoneType.values();
-        for (int t = 0; t < types.length; t++) {
+        Map<PheromoneType, float[]> byType = new EnumMap<>(PheromoneType.class);
+
+        for (PheromoneType type : PheromoneType.values()) {
+            float[] vals = new float[ANGLE_COUNT];
             for (int a = 0; a < ANGLE_COUNT; a++) {
                 double angle = facingAngle + angleOffsets[a];
-                double antennaPosX = cx + Math.cos(angle) * antennaDistance;
-                double antennaPosY = cy + Math.sin(angle) * antennaDistance;
-                out[t * ANGLE_COUNT + a] = (float) env.samplePheromone(types[t], antennaPosX, antennaPosY);
+                double px = cx + Math.cos(angle) * antennaDistance;
+                double py = cy + Math.sin(angle) * antennaDistance;
+                vals[a] = (float) env.samplePheromone(type, px, py);
             }
+            byType.put(type, vals);
         }
 
-        return out;
+        return new SmellReading(byType, ANGLE_COUNT);
     }
 
-
-    // <---------------------- Extra helper methods used in other files ------------------->
-    public static float getReading(float[] antennaData, PheromoneType type, int angleIndex) {
-        return antennaData[type.ordinal() * ANGLE_COUNT + angleIndex];
-    }
 
     public static double angleOffsetFor(int angleIndex) {
         return switch (angleIndex) {

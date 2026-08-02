@@ -5,13 +5,14 @@ import simulator.memory.MemoryManager;
 import simulator.memory.PathIntegrationMemory;
 import simulator.pheromone.PheromoneEmitting;
 import simulator.pheromone.PheromoneType;
-import simulator.sensors.Antennae;
-import simulator.sensors.HitSource;
 import simulator.sensors.SensorReading;
-import simulator.sensors.TouchChannel;
+
+import simulator.sensors.sight.*;
+import simulator.sensors.smell.*;
 
 import java.awt.Point;
 import java.util.Random;
+
 
 public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmitting {
     private enum Phase { LOST, OUTBOUND, RETURNING, SEARCHING, RETURNING_WITH_FOOD }
@@ -83,13 +84,13 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
         if (path == null) return new Point(0, 0);
 
         // First time the ant discovers home
-        if (phase == Phase.LOST && isTouchingHome(reading)) {
+        if (phase == Phase.LOST && reading.touch().inHome()) {
             path.resetAtHome();
             phase = Phase.OUTBOUND;
         }
 
         // Return home (with or without food)
-        if ((phase == Phase.RETURNING || phase == Phase.RETURNING_WITH_FOOD) && isTouchingHome(reading)) {
+        if ((phase == Phase.RETURNING || phase == Phase.RETURNING_WITH_FOOD) && reading.touch().inHome()) {
             path.resetAtHome();
             phase = Phase.SEARCHING;
             navMode = NavMode.DIRECT;
@@ -236,7 +237,7 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
         // or nothing left in range to follow (e.g. the crate we were circling got removed).
         if (navMode == NavMode.OBS_FOLLOW) {
             boolean onWall = sensed != null && sensed.nearestIsWall();
-            boolean onCrate = isTouchingCrate(reading);
+            boolean onCrate = reading.touch().touchingCrate();
             boolean onMLineWithProgress = isBackOnMLine(px, py) && distanceToGoal < hitDistanceToGoal;
             boolean lostTrack = sensed == null;
 
@@ -247,7 +248,7 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
 
         // Enter wall-following on physical contact only (Tarsi — omnidirectional, catches
         // the corner/blind-spot cases Eyes' cone misses)
-        if (navMode == NavMode.DIRECT && (isTouchingObstacle(reading) || isTouchingAvatar(reading))) {
+        if (navMode == NavMode.DIRECT && (reading.touch().touchingObstacle() || reading.touch().touchingAvatar())) {
             navMode = NavMode.OBS_FOLLOW;
             hitX = px;
             hitY = py;
@@ -283,9 +284,10 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
     private record NearbyObstacle(double awayAngle, double nearestDistance, boolean nearestIsWall) {}
 
     private NearbyObstacle senseNearbyObstacle(Avatar self, SensorReading reading) {
-        float[][] directions = reading.getRayDirections();
-        float[] distances = reading.getRayData();
-        HitSource[] sources = reading.getRaySources();
+        RaycastReading rc = reading.raycast();
+        float[][] directions = rc.directions();
+        float[] distances = rc.distances();
+        HitSource[] sources = rc.sources();
 
         if (directions == null || distances == null || sources == null) return null;
 
@@ -339,7 +341,7 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
      * returns a target heading angle.
      */
     private Double avatarYieldAngle(SensorReading reading, Random rng) {
-        if (!isTouchingAvatar(reading)) {
+        if (!reading.touch().touchingAvatar()) {
             yieldSign = 0;
             return null;
         }
@@ -356,7 +358,7 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
      * returns a target heading angle.
      */
     private Double obstacleTouchYieldAngle(SensorReading reading, Random rng) {
-        if (!isTouchingObstacle(reading)) {
+        if (!reading.touch().touchingObstacle()) {
             obstacleTouchSign = 0;
             return null;
         }
@@ -391,15 +393,14 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
     // concentration^PHEROMONE_ALPHA and sampled probabilistically instead of always
     // choosing the strongest signal, allowing exploration and avoiding false peaks.
     private Double pheromoneTrailAngle(Avatar self, SensorReading reading, PheromoneType type, Random rng) {
-        float[] antennaData = reading.getPheromoneData();
-        if (antennaData == null || antennaData.length == 0) return null;
+        SmellReading smell = reading.smell();
 
         double[] weights = new double[Antennae.ANGLE_COUNT];
         double totalWeight = 0.0;
         boolean anySignal = false;
 
         for (int a = 0; a < Antennae.ANGLE_COUNT; a++) {
-            float v = Antennae.getReading(antennaData, type, a);
+            float v = smell.at(type, a);
 
             if (v > 0) anySignal = true;
             double w = Math.pow(v, PHEROMONE_ALPHA);
@@ -432,29 +433,5 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
         while (a > Math.PI) a -= 2 * Math.PI;
         while (a < -Math.PI) a += 2 * Math.PI;
         return a;
-    }
-
-
-    // <--------------------------- Touch related methods ------------------------>
-    private boolean isTouchingHome(SensorReading reading) {
-        return touchChannel(reading, TouchChannel.IN_HOME) > 0.5f;
-    }
-
-    private boolean isTouchingObstacle(SensorReading reading) {
-        return touchChannel(reading, TouchChannel.TOUCHING_OBSTACLE) > 0.5f;
-    }
-
-    private boolean isTouchingAvatar(SensorReading reading) {
-        return touchChannel(reading, TouchChannel.TOUCHING_AVATAR) > 0.5f;
-    }
-
-    private boolean isTouchingCrate(SensorReading reading) {
-        return touchChannel(reading, TouchChannel.TOUCHING_CRATE) > 0.5f;
-    }
-
-    private float touchChannel(SensorReading reading, TouchChannel channel) {
-        float[] touch = reading.getTouchData();
-        if (touch == null || touch.length <= channel.getIndex()) return 0f;
-        return touch[channel.getIndex()];
     }
 }

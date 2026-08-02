@@ -1,4 +1,4 @@
-package simulator.sensors;
+package simulator.sensors.touch;
 
 import simulator.avatars.Avatar;
 import simulator.obstacles.Battery;
@@ -6,6 +6,10 @@ import simulator.obstacles.Crate;
 import simulator.obstacles.Home;
 import simulator.obstacles.Leaf;
 import simulator.obstacles.Obstacle;
+import simulator.sensors.CategoryReading;
+import simulator.sensors.Environment;
+import simulator.sensors.Sensor;
+import simulator.sensors.SensorCategory;
 
 import java.awt.*;
 import java.util.List;
@@ -16,15 +20,10 @@ public class Tarsi implements Sensor {
     private static final double TOUCH_MARGIN = 2.0; // px beyond collision radius counts as "touching"
 
     @Override
-    public String getName() { return "Touch"; }
+    public SensorCategory getCategory() { return SensorCategory.TOUCH; }
 
     @Override
-    public int getOutputSize() { return 1; }
-
-    @Override
-    public float[] sense(Avatar self, Environment env) {
-        float[] touchData = new float[TouchChannel.values().length];
-
+    public CategoryReading sense(Avatar self, Environment env) {
         int cx = self.getX() + self.getRadius();
         int cy = self.getY() + self.getRadius();
         double radius = self.getRadius();
@@ -57,7 +56,7 @@ public class Tarsi implements Sensor {
             }
 
             if (o instanceof Crate crate) {
-                if (crate.checkAvatarCollision(cx, cy, radius) != null) {
+                if (crate.checkAvatarCollision(cx, cy, radius + TOUCH_MARGIN) != null) {
                     touchingCrate = true;
                 }
                 continue;
@@ -88,14 +87,7 @@ public class Tarsi implements Sensor {
             }
         }
 
-        touchData[TouchChannel.IN_HOME.getIndex()] = inHome ? 1.0f : 0.0f;
-        touchData[TouchChannel.TOUCHING_OBSTACLE.getIndex()] = touchingObstacle ? 1.0f : 0.0f;
-        touchData[TouchChannel.TOUCHING_AVATAR.getIndex()] = touchingAvatar ? 1.0f : 0.0f;
-        touchData[TouchChannel.TOUCHING_BATTERY.getIndex()] = touchingBattery ? 1.0f : 0.0f;
-        touchData[TouchChannel.TOUCHING_LEAF.getIndex()] = touchingLeaf ? 1.0f : 0.0f;
-        touchData[TouchChannel.TOUCHING_CRATE.getIndex()] = touchingCrate ? 1.0f : 0.0f;
-
-        return touchData;
+        return new TouchReading(inHome, touchingObstacle, touchingAvatar, touchingBattery, touchingLeaf, touchingCrate);
     }
 
     private boolean circleTouchesRect(double cx, double cy, double radius, Rectangle r) {

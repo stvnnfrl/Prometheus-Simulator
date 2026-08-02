@@ -52,17 +52,18 @@ public class RandomMotionGameModular extends JFrame {
             BorderFactory.createEmptyBorder(2, 6, 2, 6)
         ));
         timerLabel.setMinimumSize(new Dimension(105, 25));
-        timerLabel.setPreferredSize(new Dimension(105, 25));
-        timerLabel.setMaximumSize(new Dimension(105, 25));
+        timerLabel.setPreferredSize(new Dimension(120, 25));
+        timerLabel.setMaximumSize(new Dimension(150, 25));
         timerLabel.setText("Timer: 0s");
 
-        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Collect Leaf"};
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Collect Leaf", "Collect Crate"};
         Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
             RandomWalkStrategy::new,
             SeekCenterStrategy::new,
             DriftRightStrategy::new,
             UserInputStrategy::new,
             HomeAndForageStrategy::new,
+            CrateHelpStrategy::new,
         };
         JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
         strategyBox.setMaximumRowCount(4);

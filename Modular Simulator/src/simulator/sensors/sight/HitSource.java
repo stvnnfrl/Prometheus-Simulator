@@ -1,11 +1,12 @@
-package simulator.sensors;
+package simulator.sensors.sight;
 
 
 public enum HitSource {
     NONE,      // ray reached max range without hitting anything
     WALL,      // canvas boundary
-    OBSTACLE,  // an Obstacle, including Collectibles
-    AVATAR,    // another moving Avatar
-    HOME,      // ray hit a Home
+    OBSTACLE,
+    AVATAR,
+    HOME,
+    CRATE,
     UNCERTAIN  // weak eveidence as a fallback
 }

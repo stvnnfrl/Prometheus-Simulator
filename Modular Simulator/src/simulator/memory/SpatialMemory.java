@@ -1,8 +1,9 @@
 package simulator.memory;
 
 import simulator.avatars.Avatar;
-import simulator.sensors.HitSource;
+import simulator.sensors.sight.HitSource;
 import simulator.sensors.SensorReading;
+import simulator.sensors.sight.RaycastReading;
 
 import java.util.*;
 
@@ -88,9 +89,10 @@ public class SpatialMemory implements Memory {
 
         markFootprint(cx, cy, avatarRadius);
 
-        float[][] directions = reading.getRayDirections();
-        float[] raysOutput = reading.getRayData();
-        HitSource[] sources = reading.getRaySources();
+        RaycastReading rc = reading.raycast();
+        float[][] directions = rc.directions();
+        float[] raysOutput = rc.distances();
+        HitSource[] sources = rc.sources();
         if (directions == null || raysOutput == null) return;
 
         for (int i = 0; i < directions.length; i++) {
@@ -387,40 +389,6 @@ public class SpatialMemory implements Memory {
     public static long cellKey(int gx, int gy) { return (((long) gx) << 32) ^ (gy & 0xffffffffL); }
     public int toGridX(double x) { return (int) Math.floor(x / cellSize); }
     public int toGridY(double y) { return (int) Math.floor(y / cellSize); }
-
-
-    // <------------------------- Touch sensor methods ------------------------->
-    // * They may or may not be useful, in the future. If not remove them.
-    /**
-     * Find places where the avatar can stand right next to an obstacle.
-     * Returns a list of cells.
-     */
-    public List<int[]> findTouchTargets(int searchRadiusCells) {
-        int originGx = toGridX(estimatedX);
-        int originGy = toGridY(estimatedY);
-
-        List<int[]> targets = new ArrayList<>();
-
-        for (int dx = -searchRadiusCells; dx <= searchRadiusCells; dx++) {
-            for (int dy = -searchRadiusCells; dy <= searchRadiusCells; dy++) {
-                int gx = originGx + dx;
-                int gy = originGy + dy;
-
-                if (getStaticState(gx, gy) != CellState.FREE) continue;
-                if (isAdjacentToObstacle(gx, gy)) targets.add(new int[]{gx, gy});
-            }
-        }
-
-        return targets;
-    }
-
-    private boolean isAdjacentToObstacle(int gx, int gy) {
-        int[][] n = {{1,0},{-1,0},{0,1},{0,-1}};
-        for (int[] d : n) {
-            if (getStaticState(gx + d[0], gy + d[1]) == CellState.BLOCKED) return true;
-        }
-        return false;
-    }
 
 
     // <------------------------- Getters ---------------------------->
