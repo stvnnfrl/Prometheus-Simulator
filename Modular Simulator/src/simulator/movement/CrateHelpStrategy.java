@@ -4,7 +4,6 @@ import simulator.avatars.Avatar;
 import simulator.avatars.CrateAction;
 import simulator.memory.MemoryManager;
 import simulator.memory.PathIntegrationMemory;
-import simulator.obstacles.Crate;
 import simulator.pheromone.PheromoneEmitting;
 import simulator.pheromone.PheromoneType;
 import simulator.sensors.SensorReading;
@@ -14,6 +13,9 @@ import simulator.sensors.mechanoreception.MechanoReading;
 import simulator.sensors.sight.*;
 import simulator.sensors.smell.*;
 import simulator.ui.GameModel;
+
+import simulator.movement.policy.CrateDecisionPolicy;
+import simulator.movement.policy.HeuristicCratePolicy;
 
 import java.awt.*;
 import java.util.Random;
@@ -32,12 +34,11 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
 
     private static final double APPROACH_TURN = 0.8;     // max turn toward while approaching assigned slot (rad/tick)
     private static final double WORK_TURN = 1.2;         // max turn when PUSH/PULL allowing faster alignment (rad/tick)
-    private static final double WORK_DOT_EPSILON = 0.15; // treat |dot| < ε as approximately perpendicular
     private static final double CRATE_HELP_STRENGTH = 5.0;
 
     private static final int APPROACH_TIMEOUT_TICKS = 180; // ~3s at 60 ticks/sec — give up if not arrived by then
 
-    // Searching — mirrors HomeAndForageStrategy.computeSearching exactly
+    // Searching — copy of HomeAndForageStrategy.computeSearching
     private static final double HEADING_JITTER = 0.35;
     private static final double AVOID_TURN = 1.4;
     private static final double AVOID_RANGE = 40.0;
@@ -52,11 +53,24 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
     private static final double OBSTACLE_TOUCH_SWERVE = 0.5;
     private int obstacleTouchSign = 0;
 
+
+    // <------------------------------ Object fields ------------------------------------------>
+    private final CrateDecisionPolicy policy;
+
     private Phase phase = Phase.SEARCHING;
     private int slot = -1;
     private double heading = 0.0;
     private PheromoneDeposit pendingDeposit = null;
     private int ticksApproaching = 0;
+
+
+    public CrateHelpStrategy() {
+        this.policy = new HeuristicCratePolicy();
+    }
+
+    public CrateHelpStrategy(CrateDecisionPolicy policy) {
+        this.policy = policy;
+    }
 
     @Override
     public Point computeDelta(Avatar self, SensorReading reading, MemoryManager memoryManager, Random rng) {
@@ -130,8 +144,13 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
             return new Point(0, 0);
         }
 
+        if (policy.shouldRelease(grip, path, self, slot)) {
+            release(self);
+            return new Point(0, 0);
+        }
+
         if (slot == -1 || grip.isSlotOccupied(slot)) {
-            slot = chooseSlot(grip, self);
+            slot = policy.chooseSlot(grip, self);
             ticksApproaching = 0;
             if (slot == -1) {
                 release(self); // fully staffed elsewhere
@@ -165,7 +184,7 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
         }
 
         ticksApproaching = 0;
-        return work(self, path, pose, crateCenterX, crateCenterY);
+        return work(self, path, grip, pose);
     }
 
     private Point approach(double crateCenterX, double crateCenterY, double standX, double standY,
@@ -194,65 +213,22 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
         return stepAlong(heading, MAX_STEP);
     }
 
-    private Point work(Avatar self, PathIntegrationMemory path, CrateSlots.SlotPose pose,
-                       double crateCenterX, double crateCenterY) {
+    private Point work(Avatar self, PathIntegrationMemory path, MechanoReading grip, CrateSlots.SlotPose pose) {
         pendingDeposit = new PheromoneDeposit(PheromoneType.CRATE_HELP, CRATE_HELP_STRENGTH);
 
-        int selfCx = self.getX() + self.getRadius();
-        int selfCy = self.getY() + self.getRadius();
+        CrateAction action = policy.chooseAction(grip, path, self, pose);
+        self.setCrateAction(action);
 
-        double crateToHomeX = path.getVectorHomeX() + (selfCx - crateCenterX);
-        double crateToHomeY = path.getVectorHomeY() + (selfCy - crateCenterY);
-        double crateHomeLen = Math.hypot(crateToHomeX, crateToHomeY);
-
-        double dot = (crateHomeLen > 1e-6)
-            ? (pose.normalX() * crateToHomeX + pose.normalY() * crateToHomeY) / crateHomeLen
-            : 0.0;
-
-        if (Math.abs(dot) < WORK_DOT_EPSILON) {
-            self.setCrateAction(CrateAction.MOVE);
+        if (action == CrateAction.MOVE) {
             return new Point(0, 0);
         }
 
-        CrateAction mode = (dot > 0) ? CrateAction.PULL : CrateAction.PUSH;
-        self.setCrateAction(mode);
-
-        double workAngle = (mode == CrateAction.PULL)
+        double workAngle = (action == CrateAction.PULL)
             ? Math.atan2(pose.normalY(), pose.normalX())
             : Math.atan2(-pose.normalY(), -pose.normalX());
 
         heading = turnToward(heading, workAngle, WORK_TURN);
         return stepAlong(heading, MAX_STEP);
-    }
-
-
-    // <--------------------------- Slot selection -------------------------------->
-    private int chooseSlot(MechanoReading grip, Avatar self) {
-        double crateCenterX = grip.crateCenterX();
-        double crateCenterY = grip.crateCenterY();
-        double crateAngle = grip.crateAngle();
-
-        int selfCx = self.getX() + self.getRadius();
-        int selfCy = self.getY() + self.getRadius();
-
-        int best = -1;
-        double bestDistSquared = Double.MAX_VALUE;
-
-        for (int s = 0; s < CrateSlots.SLOT_COUNT; s++) {
-            if (grip.isSlotOccupied(s)) continue;
-
-            CrateSlots.SlotPose pose = CrateSlots.worldPose(crateCenterX, crateCenterY, crateAngle, s);
-            double dx = pose.standX(self.getRadius()) - selfCx;
-            double dy = pose.standY(self.getRadius()) - selfCy;
-            double distSquared = dx * dx + dy * dy;
-
-            if (distSquared < bestDistSquared) {
-                bestDistSquared = distSquared;
-                best = s;
-            }
-        }
-
-        return best;
     }
 
     private void release(Avatar self) {

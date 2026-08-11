@@ -1,3 +1,25 @@
+# IntelliJ
 .idea/
 out/
 *.iml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.venv/
+
+# Python package/build files
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# RL training outputs
+models/
+checkpoints/
+runs/
+logs/

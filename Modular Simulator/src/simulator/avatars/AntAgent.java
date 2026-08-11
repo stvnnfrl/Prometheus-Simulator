@@ -69,6 +69,7 @@ public class AntAgent implements Avatar {
 
         // add memory
         memoryManager.add(new PathIntegrationMemory());
+        memoryManager.add(new CrateResistanceMemory());
     }
 
     public int getX()    { return x; }
