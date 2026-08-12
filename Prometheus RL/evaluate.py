@@ -69,6 +69,6 @@ def make_rl_policy_fn(model):
 
 
 if __name__ == "__main__":
-    model = RecurrentPPO.load("models/crate_policy_lstm")
+    model = RecurrentPPO.load("models/crate_help_policy_lstm")
     print("heuristic:", run_episodes(heuristic_policy_fn, n_episodes=50))
     print("rl:", run_episodes(make_rl_policy_fn(model), n_episodes=50))

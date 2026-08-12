@@ -2,6 +2,7 @@ package simulator.movement;
 
 import simulator.avatars.Avatar;
 import simulator.avatars.CrateAction;
+import simulator.memory.CrateResistanceMemory;
 import simulator.memory.MemoryManager;
 import simulator.memory.PathIntegrationMemory;
 import simulator.pheromone.PheromoneEmitting;
@@ -29,8 +30,7 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
 
     private static final double CRATE_CORNER_RADIUS = CrateSlots.HALF * Math.sqrt(2);
     private static final double CLEARANCE_MARGIN = 10.0; // extra buffer beyond the crate to avoid grazing its corners while orbiting (px)
-    private static final double SAFE_ORBIT_RADIUS = CRATE_CORNER_RADIUS + 2 * GameModel.AVATAR_SIZE + CLEARANCE_MARGIN;
-    private static final double MIN_CLEARANCE_RADIUS = CRATE_CORNER_RADIUS + GameModel.AVATAR_SIZE + CLEARANCE_MARGIN;
+    private static final double SAFE_ORBIT_RADIUS = CRATE_CORNER_RADIUS + GameModel.AVATAR_SIZE + CLEARANCE_MARGIN;
 
     private static final double APPROACH_TURN = 0.8;     // max turn toward while approaching assigned slot (rad/tick)
     private static final double WORK_TURN = 1.2;         // max turn when PUSH/PULL allowing faster alignment (rad/tick)
@@ -77,7 +77,8 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
         pendingDeposit = null;
 
         PathIntegrationMemory path = memoryManager.get(PathIntegrationMemory.class);
-        if (path == null || !path.hasFoundHome()) { return new Point(0, 0); }
+        CrateResistanceMemory resistance = memoryManager.get(CrateResistanceMemory.class);
+        if (path == null || resistance == null || !path.hasFoundHome()) { return new Point(0, 0); }
 
         if (reading.touch().inHome()) {
             path.resetAtHome();
@@ -98,7 +99,7 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
 
         return switch (phase) {
             case SEARCHING -> computeSearching(self, reading, rng);
-            case WORKING -> computeWorking(self, reading, grip, path, rng);
+            case WORKING -> computeWorking(self, reading, grip, path, resistance, rng);
         };
     }
 
@@ -138,13 +139,14 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
 
 
     // <--------------------------- Working -------------------------------->
-    private Point computeWorking(Avatar self, SensorReading reading, MechanoReading grip, PathIntegrationMemory path, Random rng) {
+    private Point computeWorking(Avatar self, SensorReading reading, MechanoReading grip,
+                                 PathIntegrationMemory path, CrateResistanceMemory resistance, Random rng) {
         if (reading.touch().inHome()) {
             release(self);
             return new Point(0, 0);
         }
 
-        if (policy.shouldRelease(grip, path, self, slot)) {
+        if (policy.shouldRelease(grip, path, resistance, self, slot)) {
             release(self);
             return new Point(0, 0);
         }
@@ -199,9 +201,7 @@ public class CrateHelpStrategy implements MovementStrategy, PheromoneEmitting {
             aimX = standX;
             aimY = standY;
         } else {
-            double effectiveRadius = Math.max(MIN_CLEARANCE_RADIUS, Math.min(distToCrateCenter, SAFE_ORBIT_RADIUS));
-
-            double maxAngularStep = MAX_STEP / effectiveRadius;
+            double maxAngularStep = MAX_STEP / SAFE_ORBIT_RADIUS;
             double orbitAngle = currentAngle + Math.max(-maxAngularStep, Math.min(angularDiff, maxAngularStep));
 
             aimX = crateCenterX + SAFE_ORBIT_RADIUS * Math.cos(orbitAngle);

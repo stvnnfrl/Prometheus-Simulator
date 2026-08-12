@@ -2,6 +2,7 @@ package simulator.movement.policy;
 
 import simulator.avatars.Avatar;
 import simulator.avatars.CrateAction;
+import simulator.memory.CrateResistanceMemory;
 import simulator.memory.PathIntegrationMemory;
 import simulator.sensors.mechanoreception.CrateSlots;
 import simulator.sensors.mechanoreception.MechanoReading;
@@ -64,7 +65,7 @@ public class HeuristicCratePolicy implements CrateDecisionPolicy {
     }
 
     @Override
-    public boolean shouldRelease(MechanoReading grip, PathIntegrationMemory path, Avatar self, int currentSlot) {
+    public boolean shouldRelease(MechanoReading grip, PathIntegrationMemory path, CrateResistanceMemory resistance, Avatar self, int currentSlot) {
         return stuckTicks > STUCK_TICKS_LIMIT;
     }
 }

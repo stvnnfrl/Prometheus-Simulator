@@ -18,7 +18,7 @@ multiple independent crate scenarios to generate training data each step.
 
 import numpy as np
 from stable_baselines3.common.vec_env import VecEnv
-from crate_help_env import CrateHelpEnv
+from rl_env.crate_help_env import CrateHelpEnv
 
 
 class CrateHelpVecEnv(VecEnv):

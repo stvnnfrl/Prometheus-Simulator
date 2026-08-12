@@ -2,6 +2,7 @@ package simulator.movement.policy;
 
 import simulator.avatars.Avatar;
 import simulator.avatars.CrateAction;
+import simulator.memory.CrateResistanceMemory;
 import simulator.memory.PathIntegrationMemory;
 import simulator.sensors.mechanoreception.CrateSlots;
 import simulator.sensors.mechanoreception.MechanoReading;
@@ -20,5 +21,6 @@ public interface CrateDecisionPolicy {
     CrateAction chooseAction(MechanoReading grip, PathIntegrationMemory path, Avatar self, CrateSlots.SlotPose pose);
 
     /** True if the ant should give up on this crate entirely right now, regardless of current slot and phase. */
-    boolean shouldRelease(MechanoReading grip, PathIntegrationMemory path, Avatar self, int currentSlot);
+    boolean shouldRelease(MechanoReading grip, PathIntegrationMemory path, CrateResistanceMemory resistance,
+                          Avatar self, int currentSlot);
 }

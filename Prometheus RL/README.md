@@ -1,8 +1,8 @@
-The Proximal Policy Optimization (PPO) algorithm goes as follow. The first step is to collect the predicted trajectory using the current actor and critic network. From that prediction, compute returns and advantages. Then, update the two neural networks (actor and critic) using the collected data. Finally, repeat until termination or truncation (max_ticks).
+The Proximal Policy Optimization (PPO) algorithm goes as follow. The first step is to collect the predicted trajectory using the current actor and critic network. Both the actor LSTM and the Critic LSTM use the same shared MLP for feature extraction. From that collected observation, compute returns and advantages. Then, update the two neural networks (actor and critic) using the same loss function. Finally, repeat until termination or truncation (max_ticks).
 
 Here are the details of the implementation.
-1. Actor/Policy (LSTM)
-   The observation goes into the LSTM ($x_t \in \mathbb{R}^{25}$). The LSTM maintains hidden state $h_t$ and $c_t$ (where $h_t, c_t \in \mathbb{R}^{64}$), with:
+1. Actor/Policy
+   The observation ($x_t \in \mathbb{R}^{18}$) is passed through the policy network. The policy uses a MLP feature extractor followed by an LSTM with a hidden size of 64 (where $h_t, c_t \in \mathbb{R}^{64}$), with:
    $$f_t = \sigma(W_f[x_t, h_{t-1}] + b_f)$$
    $$i_t = \sigma(W_i[x_t, h_{t-1}] + b_i)$$
    $$\tilde{c}_t = \tanh(W_c[x_t,h_{t-1}] + b_c)$$
@@ -10,7 +10,7 @@ Here are the details of the implementation.
    $$o_t = \sigma(W_o[x_t, h_{t-1}] + b_o)$$
    $$h_t = o_t \odot \tanh(c_t)$$
 
-   The LSTM output is fed into a neural network producing logits for the 10 discrete actions. The agent samples an action from the distribution obtained by converting logits into probabilities using softmax.
+   The LSTM output is then passed to an actor head that produces logits for the 10 discrete actions. The agent samples an action from the probability distribution obtained by applying softmax to these logits.
 
 2. Value function  
    The discounted return (for a single trajectory from a state $s_t$) is given by

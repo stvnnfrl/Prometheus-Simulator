@@ -31,7 +31,7 @@ def main():
     dummy_c = torch.zeros((n_layers, 1, hidden), dtype=torch.float32)
 
     torch.onnx.export(
-        wrapper, (dummy_observations, dummy_h, dummy_c), "models/crate_policy.onnx",
+        wrapper, (dummy_observations, dummy_h, dummy_c), "models/crate_help_policy.onnx",
         input_names=["obs", "h_in", "c_in"],
         output_names=["action", "h_out", "c_out"],
         opset_version=17,

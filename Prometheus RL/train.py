@@ -20,8 +20,8 @@ def main():
         tensorboard_log="./tb_logs",
     )
 
-    model.learn(total_timesteps=2_000_000)
-    model.save("models/crate_policy_lstm")
+    model.learn(total_timesteps=930_000) 
+    model.save("models/crate_help_policy_lstm")
 
 
 if __name__ == "__main__":

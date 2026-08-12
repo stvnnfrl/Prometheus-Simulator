@@ -10,7 +10,6 @@ to a working slot. RL is responsible only for choosing:
 The environment approximates the physics and constraints of Crate.java and
 AntAgent.java while simplifying non-essential details:
     - No approach/orbit navigation cost; side selection is immediate.
-    - No obstacle, wall, or collision handling.
     - Slot occupancy is modeled per crate face (capacity 2); A/B slots share 
       the same face direction but have distinct positions.
     - Obstacles are axis-aligned rectangles only (matches StaticRectObstacle);
@@ -59,7 +58,8 @@ TERMINAL_BONUS = 5.0
 N_OBSTACLES_RANGE = (0, 2)   # inclusive, randomized per episode
 OBSTACLE_SIZE_RANGE = (60.0, 160.0)
 OBSTACLE_CLEARANCE = 80.0    # keep obstacles from spawning on top of home/crate start
-BLOCK_LOOKAHEAD = 30.0
+RESISTANCE_EMA_ALPHA = 0.07  # matches Java's CrateResistanceMemory
+RESISTANCE_SCALE = 0.3 
 
 # Copy of CrateSlots.getLocalFrame: slot 0..7 = TOP-A/B, BOTTOM-A/B, LEFT-A/B, RIGHT-A/B.
 def _local_frame(slot):
@@ -129,7 +129,7 @@ class CrateHelpEnv(ParallelEnv):
         return spaces.Box(
             low=-1.0,
             high=1.0, 
-            shape=(25,), 
+            shape=(18,), 
             dtype=np.float32
         )
 
@@ -149,6 +149,7 @@ class CrateHelpEnv(ParallelEnv):
         self.crate_pos[0] = np.clip(self.crate_pos[0], CRATE_DIAG, WORLD_W - CRATE_DIAG)
         self.crate_pos[1] = np.clip(self.crate_pos[1], CRATE_DIAG, WORLD_H - CRATE_DIAG)
         self.crate_angle = self._rng.uniform(0, 2 * np.pi)
+        self.resistance_ema = 0.0
 
         self.obstacles = self._spawn_obstacles()
 
@@ -164,6 +165,7 @@ class CrateHelpEnv(ParallelEnv):
         self.tick += 1
         rewards = {a: STEP_COST for a in self.agents}
         infos = {a: {} for a in self.agents}
+        crate_pos_at_tick_start = self.crate_pos.copy()
 
         # The agent chooses where to stand and what to do
         for agent in self.agents:
@@ -216,6 +218,8 @@ class CrateHelpEnv(ParallelEnv):
             rewards[agent] += PROGRESS_SCALE * float(np.dot(displacement, home_dir_before))
 
         self._resolve_obstacle_collisions()
+        tick_displacement = float(np.linalg.norm(self.crate_pos - crate_pos_at_tick_start))
+        self.resistance_ema = RESISTANCE_EMA_ALPHA * tick_displacement + (1 - RESISTANCE_EMA_ALPHA) * self.resistance_ema
 
         # Check if the episode is finished and return results
         dist_to_home = float(np.linalg.norm(self.crate_pos - HOME_POS))
@@ -265,21 +269,6 @@ class CrateHelpEnv(ParallelEnv):
             mtv = _sat_resolve(self.crate_pos, self.crate_angle, rect)
             if mtv is not None:
                 self.crate_pos = self.crate_pos + mtv
-
-    def _position_blocked(self, test_pos):
-        if test_pos[0] < CRATE_DIAG or test_pos[0] > WORLD_W - CRATE_DIAG:
-            return True
-        if test_pos[1] < CRATE_DIAG or test_pos[1] > WORLD_H - CRATE_DIAG:
-            return True
-        for rect in self.obstacles:
-            if _sat_resolve(test_pos, self.crate_angle, rect) is not None:
-                return True
-        return False
-
-    def _direction_blocked(self, side, sign):
-        _, normal = self._world_slot_pose(side * 2)
-        test_pos = self.crate_pos + sign * normal * BLOCK_LOOKAHEAD
-        return self._position_blocked(test_pos)
 
 
 # <------------------------- Physics helpers ----------------------------->
@@ -341,8 +330,8 @@ class CrateHelpEnv(ParallelEnv):
                 return slot
         return -1
 
-    def _side_occupancy(self, side):
-        return sum(1 for a in self.agents if self.agent_slot[a] // 2 == side)
+    def _side_occupancy(self, side, exclude_agent=None):
+        return sum(1 for a in self.agents if a != exclude_agent and self.agent_slot[a] // 2 == side)
 
     def _home_dir(self, from_pos):
         v = HOME_POS - from_pos
@@ -352,15 +341,9 @@ class CrateHelpEnv(ParallelEnv):
 
 # <------------------------- Observation ---------------------------------->
     def _observe(self, agent):
-        occupancies = np.array([self._side_occupancy(s) for s in range(4)], dtype=np.float32) / 2.0
-
+        occupancies = np.array([self._side_occupancy(s, exclude_agent=agent) for s in range(4)], dtype=np.float32) / 2.0
         home_dir = self._home_dir(self.crate_pos)
-        alignments, push_blocked, pull_blocked = [], [], []
-        for s in range(4):
-            _, normal = self._world_slot_pose(s * 2)
-            alignments.append(np.dot(normal, home_dir))
-            push_blocked.append(1.0 if self._direction_blocked(s, -1.0) else 0.0)
-            pull_blocked.append(1.0 if self._direction_blocked(s, 1.0) else 0.0)
+        alignments = np.array([np.dot(self._world_slot_pose(s * 2)[1], home_dir) for s in range(4)], dtype=np.float32)
 
         """
         For neural network:
@@ -379,6 +362,7 @@ class CrateHelpEnv(ParallelEnv):
         mode_onehot[self.agent_mode[agent]] = 1.0
 
         dist = np.array([np.clip(np.linalg.norm(self.crate_pos - HOME_POS) / CRATE_DIST_SCALE, 0.0, 1.0)], dtype=np.float32)
+        resistance = np.array([np.clip(self.resistance_ema / RESISTANCE_SCALE, 0.0, 1.0)], dtype=np.float32)
 
         """
         np.concatenate([
@@ -387,16 +371,14 @@ class CrateHelpEnv(ParallelEnv):
             side_onehot,   # 5 numbers: current side
             mode_onehot,   # 3 numbers: current mode
             dist           # 1 number: clipped "crate-home" distance 
-            push_blocked   # 4 numbers: 1.0 if pushing is blocked (for each side), 0.0 otherwise
-            pull_blocked   # 4 numbers: 1.0 if pulling is blocked (for each side), 0.0 otherwise
+            resistance     # 1 number: clipped crate resistance
         ])
         """
         return np.concatenate([
             occupancies,
-             np.array(alignments, dtype=np.float32),
+            alignments,
             side_onehot, 
             mode_onehot, 
             dist,
-            np.array(push_blocked, dtype=np.float32),
-            np.array(pull_blocked, dtype=np.float32)
+            resistance
         ]).astype(np.float32)
