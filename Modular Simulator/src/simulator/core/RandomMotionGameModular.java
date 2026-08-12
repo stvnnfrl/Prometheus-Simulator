@@ -2,6 +2,7 @@ package simulator.core;
 
 import simulator.debug.*;
 import simulator.movement.*;
+import simulator.movement.policy.PPOCratePolicy;
 import simulator.obstacles.Door;
 import simulator.obstacles.FloorButton;
 import simulator.ui.GameModel;
@@ -56,15 +57,18 @@ public class RandomMotionGameModular extends JFrame {
         timerLabel.setMaximumSize(new Dimension(150, 25));
         timerLabel.setText("Timer: 0s");
 
-        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input", "Collect Leaf", "Collect Crate"};
+        String[] strategyNames = {"Random Walk", "Seek Center", "Drift Right", "User Input",
+            "Collect Leaf", "Collect Crate"
+        };
         Supplier<MovementStrategy>[]  movementFactories = new Supplier[] {
             RandomWalkStrategy::new,
             SeekCenterStrategy::new,
             DriftRightStrategy::new,
             UserInputStrategy::new,
             HomeAndForageStrategy::new,
-            CrateHelpStrategy::new,
+            () -> new CrateHelpStrategy(),
         };
+
         JComboBox<String> strategyBox = new JComboBox<>(strategyNames);
         strategyBox.setMaximumRowCount(4);
 

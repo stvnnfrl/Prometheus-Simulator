@@ -27,11 +27,6 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
     private static final double AVOID_TURN = 1.4;       // max turn when avoiding obstacles (rad/tick)
     private static final double AVOID_RANGE = 40.0;     // avoid obs when they are within some distance (px)
 
-    private Phase phase = Phase.LOST;
-    private NavMode navMode = NavMode.DIRECT;
-    private double heading = 0.0;
-    private PheromoneDeposit pendingDeposit = null;
-
     // DIRECT: straight line toward home (Bug2's "m-line" pursuit).
     // WALL_FOLLOW: circling whatever's currently blocking that line, one fixed turn direction,
     //              until back on the m-line closer to home than the point where it was first hit.
@@ -75,6 +70,12 @@ public class HomeAndForageStrategy implements MovementStrategy, PheromoneEmittin
     // Lower -> more exploration, letting the colony route around/past a false peak
     private static final double PHEROMONE_ALPHA = 2.0;
 
+
+    // <------------------------------ Object fields ------------------------------------------>
+    private Phase phase = Phase.LOST;
+    private NavMode navMode = NavMode.DIRECT;
+    private double heading = 0.0;
+    private PheromoneDeposit pendingDeposit = null;
 
     @Override
     public Point computeDelta(Avatar self, SensorReading reading, MemoryManager memoryManager, Random rng) {

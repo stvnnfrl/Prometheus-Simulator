@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 public class GameModel implements Environment {
     private int canvasWidth, canvasHeight;
-    private static final int NUM_AVATARS = 5; // 12 originally
+    private static final int NUM_AVATARS = 4; // 12 originally
     public static final int AVATAR_SIZE = 40;
 
     private Supplier<MovementStrategy> currentStrategyFactory = RandomWalkStrategy::new;
@@ -45,7 +45,7 @@ public class GameModel implements Environment {
         this.canvasHeight = canvas_height;
 
         // Default obstacles
-        Home h = new Home(30, 450);
+        Home h = new Home(400, 300); // (30, 450) originally
         Obstacle ob1 = new StaticRectObstacle(200, 150, 100, 200, new Color(180, 180, 180));
         Obstacle ob2 = new StaticRectObstacle(550, 300, 160, 100, new Color(150, 150, 150));
 
