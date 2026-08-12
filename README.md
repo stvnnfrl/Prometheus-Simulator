@@ -23,9 +23,17 @@ Here are a few tasks to do
    the Avatar decides if they pick it up through "Touch" sensors (like Tarsi) and not just hardcoded.
 
 
-5) Implement the AI for insects  
+5) Implement the AI for insects - Done (Recurrent PPO + CrateResistanceMemory)  
+   <b> - For future versions:</b>  
+   i) The Ants only using PUSH. I believe that this is caused by the fact that the training environment doesn't have obstacle collision
+   for the agents. Essentially, the agent can teleport to any CrateSlot it wants even if that slot is inside a wall. The expected
+   behavior is that when a Crate is on a wall, the ants should use PULL to get out of there, but this was never seen happening.  
+   ii) To get to a free CrateSlot, the Ant orbits around the Crate to reach it, and sometimes, the Ant doesn't reach it because
+   (recall that there are two spots A/B per side) an Ant in A blocks the path for another that wants to reach B. A more sophisticated 
+   pathfinding algorithm might be needed for this (other than orbiting).
    
 
 6) Add stigmergy - Done (HomeAndForageStrategy + CrateHelpStrategy)  
    <b> - For future versions:</b>  
-   i) This is a baseline version for RL training, there may be bugs (Avatars getting stuck at wall, etc.) that are not fixed.
+   i) One bug to fix: for some reason the Ant may sometimes still get stuck at corners when returning home with a Leaf in the 
+   Bug2 algorithm. There may also be unknown bugs.
