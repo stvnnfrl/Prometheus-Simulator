@@ -36,5 +36,5 @@ Here are a few tasks to do
 6) Add stigmergy - Done (HomeAndForageStrategy + CrateHelpStrategy)  
    <b> - For future versions:</b>  
    i) One bug to fix: for some reason the Ant may sometimes still get stuck at corners when returning home with a Leaf in the 
-   Bug2 algorithm. There may also be unknown bugs.
+   Bug2 algorithm. There may also be unknown bugs.  
    ii) It would be interesting to add wind.
