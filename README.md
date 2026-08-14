@@ -117,7 +117,7 @@ Home (delivery point, HOME_TRAIL pheromone beacon), StaticRectObstacle, MovingRe
 Door + FloorButton (a button opens its linked door while stood on, auto-closes ~5s after release), Leaf (20 HP, bitten 
 down over repeated pickup trips, 5 sprite stages), Battery (single-trip pickup), Crate.
 
-<h3>Debug tooling ('simulator.debug')</h3>
+<h3>Debug tooling (`simulator.debug`)</h3>
 SpatialMemoryViewer — one tab per avatar, rendering that avatar's belief grid (UNKNOWN / FREE / BLOCKED, plus the 
 inflation halo) at the same scale/origin as the main canvas, so it lines up with where the avatar actually is.  
 PheromoneGridViewer — one tab per PheromoneType, concentration rendered as alpha over a fixed base color, with Home's 
