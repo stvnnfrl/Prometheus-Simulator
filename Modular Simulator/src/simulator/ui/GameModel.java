@@ -45,7 +45,7 @@ public class GameModel implements Environment {
         this.canvasHeight = canvas_height;
 
         // Default obstacles
-        Home h = new Home(400, 300); // (30, 450) originally
+        Home h = new Home(30, 450); // (30, 450) originally
         Obstacle ob1 = new StaticRectObstacle(200, 150, 100, 200, new Color(180, 180, 180));
         Obstacle ob2 = new StaticRectObstacle(550, 300, 160, 100, new Color(150, 150, 150));
 
