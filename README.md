@@ -140,3 +140,12 @@ on by default) and tick alongside the main loop.
 | **M** / **O** / **P** | set every avatar's crate action to `MOVE` / `PUSH` / `PULL` |
 | **Esc** | cancel obstacle placement |
 | Left click / Right click | confirm / cancel obstacle placement |
+
+## Roadmap
+
+For future development plans, see the README in the `Modular Simulator` folder.
+
+## Support
+
+For questions or assistance, contact:
+steven.chang2@mail.mcgill.ca
