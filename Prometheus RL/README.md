@@ -1,3 +1,7 @@
+### Install dependencies
+pip install -r requirements.txt
+
+### PPO Implementation
 The Proximal Policy Optimization (PPO) algorithm goes as follow. The first step is to collect the predicted trajectory using the current actor and critic network. Both the actor LSTM and the Critic LSTM use the same shared MLP for feature extraction. From that collected observation, compute returns and advantages. Then, update the two neural networks (actor and critic) using the same loss function. Finally, repeat until termination or truncation (max_ticks).
 
 Here are the details of the implementation.
