@@ -20,8 +20,7 @@ venv/
 *.egg-info/
 
 # RL training outputs
-models/*
-!models/crate_help_policy.onnx
+Prometheus RL/models/*.zip
 checkpoints/
 runs/
 logs/
