@@ -20,7 +20,8 @@ venv/
 *.egg-info/
 
 # RL training outputs
-models/
+models/*
+!models/crate_help_policy.onnx
 checkpoints/
 runs/
 logs/
